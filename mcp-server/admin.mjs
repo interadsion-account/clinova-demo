@@ -22,6 +22,8 @@ ${s.stockReady ? '<form method="post" action="${s.base}/stock-test" style="margi
 </section>
 <section><h2>Update templates and server</h2><p>Pulls the latest design templates and server code from GitHub, then restarts. Client content is not touched.</p>
 <form method="post" action="${s.base}/update"><button>Update from GitHub</button></form></section>
+<section><h2>Client requests for the web team</h2><table>${s.requests.map(r => `<tr><td>#${r.id}</td><td>${t(r.at)}</td><td>${esc(r.actor)}</td><td>${esc(r.request)}${r.page ? ' <span class="muted">(' + esc(r.page) + ')</span>' : ''}</td></tr>`).join('') || '<tr><td>None yet</td></tr>'}</table></section>
+<section><h2>Deleted items log</h2><table>${s.trash.map(r => `<tr><td>#${r.id}</td><td>${t(r.at)}</td><td>${esc(r.actor)}</td><td>${esc(r.label)}</td><td>${r.restored_at ? 'restored' : ''}</td></tr>`).join('') || '<tr><td>Nothing deleted</td></tr>'}</table></section>
 <section><h2>Recent publishes</h2><table>${s.publishes.map(p => `<tr><td>#${p.id}</td><td>${t(p.at)}</td><td>${esc(p.actor)}</td><td>${esc(p.summary)}${p.rolled_back ? ' <b class="no">(rolled back)</b>' : ''}</td></tr>`).join('') || '<tr><td>None yet</td></tr>'}</table></section>
 <section><h2>Recent changes</h2><table>${s.log.map(c => `<tr><td>#${c.id}</td><td>${t(c.at)}</td><td>${esc(c.actor)}</td><td>${esc(c.summary)}</td><td>${esc(c.status)}</td></tr>`).join('') || '<tr><td>None yet</td></tr>'}</table></section>
 </main></body></html>`;

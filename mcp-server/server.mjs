@@ -42,7 +42,10 @@ const cfg = {
   seedBlogDir: path.resolve(here, env('SEED_BLOG_DIR', '../content/seed/blog')),
   dataDir: path.resolve(here, env('DATA_DIR', '.data')),
   noindexLive: env('NOINDEX_LIVE', 'true') === 'true',
-  adminToken: env('ADMIN_TOKEN')
+  adminToken: env('ADMIN_TOKEN'),
+  // Who the client contacts for anything outside chat editing. "Name|https://url" pairs, comma separated.
+  support: env('SUPPORT_CONTACTS', 'Interadsion Studio|https://interadsion.com,Edge Point Solutions|https://edgepoint.agency')
+    .split(',').map(x => x.trim()).filter(Boolean).map(x => { const [name, url] = x.split('|'); return { name: name.trim(), url: (url || '').trim() }; })
 };
 // Tokens can be stored as plain text or as "sha256:<hex of sha256(token)>", so the server never needs the real token on disk.
 const sha = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
@@ -121,7 +124,8 @@ Rules:
 - When you need the client to choose (which page, which wording, yes or no), call ask_client so they can click instead of typing, then wait.
 - For a new or replaced photo, offer search_stock_photos by default unless the client has their own photo (get_image_upload_link). Never use stock photos to show real staff, patients or the premises.
 - Suggested text lengths are advice. If a tool warns that text is long, tell the client it may wrap and suggest a shorter version.
-- The client cannot change layout, design, sections, menus, SEO titles or meta descriptions. For those, tell them to contact Interadsion Studio.`;
+- The client cannot change layout, design, sections, pages, menus, forms, SEO titles or meta descriptions. When they ask for anything like that, or anything these tools cannot do, call request_design_change to log it and tell them to contact ${cfg.support.map(c => `${c.name} (${c.url})`).join(' or ')}. Always include the links.
+- Deleting anything (a list item, a blog post, unpublished drafts, a publish) needs the client's explicit yes. The delete tools return a confirm_code on the first call: ask with ask_client buttons, and only call again with the code if they say yes. Deleted things are kept: list_deleted_items and restore_deleted_item bring them back.`;
 
 async function handleMcp(req, res, token) {
   const client = findToken(token, clients);
@@ -165,7 +169,7 @@ app.post('/upload/:code', (req, res) => {
 
 // ---------- admin ----------
 const admin = (req, res, next) => (findToken(req.params.token, [[adminHash, true]]) ? next() : res.status(404).send('Not found'));
-const adminState = () => ({ cfg, stockReady: stock.ready(), stockKeyEnd: (stock.key() || '').slice(-4), stockApp: stock.app(), publishes: store.publishes(10), log: store.log(15), pending: store.diff().length, clients: [...clients.values()].map(c => c.name) });
+const adminState = () => ({ cfg, stockReady: stock.ready(), stockKeyEnd: (stock.key() || '').slice(-4), stockApp: stock.app(), publishes: store.publishes(10), log: store.log(15), pending: store.diff().length, requests: store.requests(15), trash: store.trash(10), clients: [...clients.values()].map(c => c.name) });
 app.get('/admin/:token', admin, (req, res) => res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').send(adminPage({ ...adminState(), base: '/admin/' + req.params.token }, req.query.msg)));
 app.post('/admin/:token/stock', admin, express.urlencoded({ extended: false }), (req, res) => {
   const key = String(req.body.key || '').trim(), appName = String(req.body.app || '').trim();

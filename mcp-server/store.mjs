@@ -21,6 +21,11 @@ export class Store {
         id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, actor TEXT NOT NULL, summary TEXT NOT NULL,
         live_before TEXT NOT NULL, rolled_back INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS trash (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, actor TEXT NOT NULL, kind TEXT NOT NULL,
+        label TEXT NOT NULL, data TEXT NOT NULL, restored_at TEXT);
+      CREATE TABLE IF NOT EXISTS requests (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, actor TEXT NOT NULL, request TEXT NOT NULL, page TEXT, status TEXT NOT NULL DEFAULT 'open');
     `);
   }
   now() { return new Date().toISOString(); }
@@ -93,6 +98,7 @@ export class Store {
   discard(actor) {
     return this.tx(() => {
       const d = this.diff();
+      if (d.length) this.toTrash(actor, 'discarded-drafts', `${d.length} unpublished change(s)`, { values: d.map(x => ({ key: x.key, staging: x.staging ?? null, live: x.live ?? null })) });
       for (const x of d) this.put('staging', x.key, x.live ?? null);
       this.db.prepare("UPDATE changes SET status='discarded' WHERE status='draft'").run();
       return d.length;
@@ -125,6 +131,15 @@ export class Store {
       return p;
     });
   }
+  // Deleted things are kept so the client can bring them back later
+  toTrash(actor, kind, label, data) {
+    return Number(this.db.prepare('INSERT INTO trash(at,actor,kind,label,data) VALUES(?,?,?,?,?)').run(this.now(), actor, kind, label, J(data)).lastInsertRowid);
+  }
+  trash(limit = 30) { return this.db.prepare('SELECT * FROM trash ORDER BY id DESC LIMIT ?').all(limit).map(r => ({ ...r, data: P(r.data) })); }
+  trashItem(id) { const r = this.db.prepare('SELECT * FROM trash WHERE id=?').get(id); return r ? { ...r, data: P(r.data) } : null; }
+  markRestored(id) { this.db.prepare('UPDATE trash SET restored_at=? WHERE id=?').run(this.now(), id); }
+  addRequest(actor, request, page) { return Number(this.db.prepare('INSERT INTO requests(at,actor,request,page) VALUES(?,?,?,?)').run(this.now(), actor, request, page || null).lastInsertRowid); }
+  requests(limit = 20) { return this.db.prepare('SELECT * FROM requests ORDER BY id DESC LIMIT ?').all(limit); }
   log(limit = 20, key) {
     return key
       ? this.db.prepare('SELECT * FROM changes WHERE key LIKE ? ORDER BY id DESC LIMIT ?').all(key + '%', limit)

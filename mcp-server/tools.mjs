@@ -1,6 +1,7 @@
 // Everything a client can do. No tool touches templates, layout, headings, meta tags or page structure.
 // Edits land on staging straight away. Nothing reaches the live site until the client approves.
 import { z } from 'zod';
+import crypto from 'node:crypto';
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
 import { slugify } from './engine.mjs';
 import { UI, reviewHtml, photosHtml, choicesHtml } from './apps.mjs';
@@ -33,6 +34,11 @@ function metaFrom(excerpt) {
   return cut.slice(0, cut.lastIndexOf(' ')).replace(/[,.;:]$/, '') + '…';
 }
 
+// Codes that prove the client was asked before something is deleted. Valid while the process runs
+// and only for the exact thing that was shown to the client.
+const CONFIRM_SECRET = crypto.randomBytes(16).toString('hex');
+const confirmCode = (...parts) => crypto.createHash('sha256').update(CONFIRM_SECRET + JSON.stringify(parts)).digest('hex').slice(0, 6);
+
 export function registerTools(server, ctx) {
   const { site, store, images, stock, client, cfg, render } = ctx;
   const actor = client.name;
@@ -40,6 +46,12 @@ export function registerTools(server, ctx) {
   const liveUrl = cfg.publicUrl + '/';
   const pageUrl = (path, staging = true) => (staging ? cfg.publicUrl + '/staging' : cfg.publicUrl) + (path || '/');
   const stg = () => store.doc('staging');
+  const support = cfg.support.map(c => `${c.name}: ${c.url}`).join(' or ');
+  const supportLine = `For that, please contact ${support}.`;
+  // First call shows what will be deleted and returns a code. The client must agree before the second call.
+  function needConfirm(what, code, extra = '') {
+    return { content: [{ type: 'text', text: `Not deleted yet. Ask the client to confirm: ${what}.${extra}\nUse ask_client with the buttons "Yes, delete it" and "No, keep it". Only if they choose yes, call this tool again with confirm_code "${code}". Deleted items are kept in the deleted items log and can be brought back later with restore_deleted_item.` }] };
+  }
 
   // ---------- links ----------
   function checkLink(raw, doc) {
@@ -136,7 +148,8 @@ Stock photos: ${stock.ready() ? 'available (search_stock_photos)' : 'not switche
 How it works: every edit is saved on staging at once as a draft. The live site only changes when the client approves on the review card (review_changes, then publish_to_live).
 
 The client can change: text in marked places, images, button links, items in the lists below (add, edit, remove, reorder), and blog posts. Suggested lengths are guidance: longer text is saved with a warning.
-The client cannot change: layout, sections, page structure, design, menus, SEO titles or meta descriptions. Those are done by Interadsion Studio.`, { pages, lists, blog_posts: Object.keys(doc.posts).length });
+The client cannot change: layout, sections, page structure, design, menus, new pages, SEO titles or meta descriptions. ${supportLine} You can log the request for them with request_design_change.
+Deleting anything always needs the client's confirmation, and deleted items can be restored later (list_deleted_items).`, { pages, lists, blog_posts: Object.keys(doc.posts).length });
   });
 
   server.registerTool('list_editable_content', {
@@ -317,9 +330,9 @@ It still has a placeholder photo. Offer the client a stock photo (search_stock_p
 
   server.registerTool('remove_collection_item', {
     title: 'Remove an item',
-    description: 'Removes an item from a list (for a service, its page is removed too). Confirm with the client first.',
-    inputSchema: { collection: colEnum, item_id: z.string(), confirm: z.literal(true) }, annotations: { destructiveHint: true }
-  }, async ({ collection, item_id }) => {
+    description: 'Removes an item from a list (for a service, its page is removed too). Call it first without confirm_code: it returns what will be removed and a code. Ask the client with ask_client, and only if they confirm call again with the code. The removed item is kept in the deleted items log.',
+    inputSchema: { collection: colEnum, item_id: z.string(), confirm_code: z.string().optional() }, annotations: { destructiveHint: true }
+  }, async ({ collection, item_id, confirm_code }) => {
     const c = site.collections[collection];
     const doc = stg();
     const items = doc.collections[collection] || [];
@@ -333,8 +346,11 @@ It still has a placeholder photo. Offer the client a stock photo (search_stock_p
       if (linked.length) return fail(`These buttons link to that page: ${linked.join(', ')}. Point them somewhere else with update_link first.`);
       warn = `\nIts page ${url} is removed from staging and will disappear from the live site after publishing.`;
     }
+    const code = confirmCode('remove', collection, it);
+    if (confirm_code !== code) return needConfirm(`remove the ${c.item_label} "${itemName(it)}"${url ? ' and its page ' + url : ''}`, code);
+    const trashId = store.toTrash(actor, 'collection-item', `${c.item_label} "${itemName(it)}"`, { collection, item: it, position: items.indexOf(it) });
     const id = save('col:' + collection, items.filter(x => x.id !== item_id), `Removed ${c.item_label} "${itemName(it)}"`);
-    return text(`Removed "${itemName(it)}" on staging as change #${id}.${warn}`);
+    return text(`Removed "${itemName(it)}" on staging as change #${id}. Kept in the deleted items log as #${trashId}, so it can be restored later.${warn}`);
   });
 
   server.registerTool('move_collection_item', {
@@ -467,12 +483,15 @@ It still has a placeholder photo. Offer the client a stock photo (search_stock_p
     return id ? text(`Saved on staging as change #${id}.\nPreview: ${pageUrl(`/blog/${a.slug}/`)}`) : text('Nothing changed.');
   });
   server.registerTool('remove_blog_post', {
-    title: 'Remove a blog post', description: 'Removes a blog post from staging (and from live after publishing). Confirm with the client first.',
-    inputSchema: { slug: z.string(), confirm: z.literal(true) }, annotations: { destructiveHint: true }
-  }, async ({ slug }) => {
+    title: 'Remove a blog post', description: 'Removes a blog post from staging (and from live after publishing). Call it first without confirm_code, ask the client with ask_client, and only if they confirm call again with the code. The post is kept in the deleted items log.',
+    inputSchema: { slug: z.string(), confirm_code: z.string().optional() }, annotations: { destructiveHint: true }
+  }, async ({ slug, confirm_code }) => {
     const p = stg().posts[slug]; if (!p) return fail(`No post "${slug}".`);
+    const code = confirmCode('remove-post', slug, p);
+    if (confirm_code !== code) return needConfirm(`remove the blog post "${p.title}"`, code);
+    const trashId = store.toTrash(actor, 'blog-post', `blog post "${p.title}"`, { slug, post: p });
     const id = save('post:' + slug, null, `Removed blog post "${p.title}"`);
-    return text(`Removed on staging as change #${id}. It disappears from the live site after publishing.`);
+    return text(`Removed on staging as change #${id}. Kept in the deleted items log as #${trashId}. It disappears from the live site after publishing.`);
   });
 
   // ---------- review and publish ----------
@@ -537,9 +556,13 @@ It still has a placeholder photo. Offer the client a stock photo (search_stock_p
 
   server.registerTool('discard_unpublished_changes', {
     title: 'Discard all unpublished changes',
-    description: 'Throws away every change on staging that is not live yet, so staging matches the live site again. Confirm with the client first.',
-    inputSchema: { confirm: z.literal(true) }, annotations: { destructiveHint: true }
-  }, async () => {
+    description: 'Throws away every change on staging that is not live yet, so staging matches the live site again. Call it first without confirm_code, ask the client, then call again with the code. The discarded drafts are kept in the deleted items log.',
+    inputSchema: { confirm_code: z.string().optional() }, annotations: { destructiveHint: true }
+  }, async ({ confirm_code }) => {
+    const rid = store.reviewId();
+    if (!rid) return text('There is nothing to discard.');
+    const code = confirmCode('discard', rid);
+    if (confirm_code !== code) return needConfirm(`discard all ${store.diff().length} unpublished change(s)`, code);
     const n = store.discard(actor);
     render('staging');
     return text(n ? `Discarded ${n} unpublished change(s). Staging now matches the live site.` : 'There was nothing to discard.');
@@ -565,14 +588,76 @@ It still has a placeholder photo. Offer the client a stock photo (search_stock_p
 
   server.registerTool('rollback_last_publish', {
     title: 'Roll back the last publish',
-    description: 'Emergency undo: puts the live site back exactly as it was before the most recent publish. Confirm with the client first.',
-    inputSchema: { confirm: z.literal(true) }, annotations: { destructiveHint: true }
-  }, async () => {
+    description: 'Emergency undo: puts the live site back exactly as it was before the most recent publish. Call it first without confirm_code, ask the client, then call again with the code.',
+    inputSchema: { confirm_code: z.string().optional() }, annotations: { destructiveHint: true }
+  }, async ({ confirm_code }) => {
+    const last = store.publishes(1)[0];
+    if (!last || last.rolled_back) return text('There is no publish to roll back.');
+    const code = confirmCode('rollback', last.id);
+    if (confirm_code !== code) return needConfirm(`put the live site back to how it was before publish #${last.id} (${last.summary.slice(0, 200)})`, code);
     const p = store.rollback(actor);
     if (!p) return text('There is no publish to roll back.');
     if (p.error) return fail(p.error);
     render('live'); render('staging');
     return text(`The live site is back to how it was before publish #${p.id} (${p.at}). ${liveUrl}`);
+  });
+
+  // ---------- deleted items ----------
+  server.registerTool('list_deleted_items', {
+    title: 'Deleted items log',
+    description: 'Lists everything the client deleted (list items, blog posts, discarded drafts) with a number, so it can be brought back with restore_deleted_item.',
+    inputSchema: {}, annotations: { readOnlyHint: true }
+  }, async () => {
+    const rows = store.trash(30).map(t => ({ number: t.id, what: t.label, kind: t.kind, deleted_at: t.at, by: t.actor, restored: t.restored_at || false }));
+    return text(rows.length ? `${rows.length} deleted item(s), newest first (times in UTC)` : 'Nothing has been deleted.', rows.length ? rows : undefined);
+  });
+
+  server.registerTool('restore_deleted_item', {
+    title: 'Restore a deleted item',
+    description: 'Brings back something from the deleted items log onto staging. It goes live after the client reviews and publishes, like any change.',
+    inputSchema: { number: z.number().int() }
+  }, async ({ number }) => {
+    const t = store.trashItem(number);
+    if (!t) return fail(`Nothing with number ${number} in the deleted items log.`);
+    const doc = stg();
+    if (t.kind === 'collection-item') {
+      const { collection, position } = t.data; const item = structuredClone(t.data.item);
+      const c = site.collections[collection]; if (!c) return fail('That list no longer exists on this website.');
+      const items = doc.collections[collection] || [];
+      if (items.length >= c.max) return fail(`The list is full (${c.max}). Remove another ${c.item_label} first.`);
+      if (items.some(x => x.id === item.id)) { let n = 2; while (items.some(x => x.id === `${item.id}-${n}`)) n++; item.id = `${item.id}-${n}`; if (item.slug) item.slug = item.id; }
+      const next = [...items]; next.splice(Math.min(position ?? next.length, next.length), 0, item);
+      const id = save('col:' + collection, next, `Restored ${c.item_label} "${itemName(item)}"`);
+      store.markRestored(number);
+      return text(`Restored ${c.item_label} "${itemName(item)}" on staging as change #${id}.\nPreview: ${itemPreview(collection, item)}\nIt goes live after review and publish.`);
+    }
+    if (t.kind === 'blog-post') {
+      let slug = t.data.slug; if (doc.posts[slug]) slug = `${slug}-restored`;
+      const id = save('post:' + slug, t.data.post, `Restored blog post "${t.data.post.title}"`);
+      store.markRestored(number);
+      return text(`Restored the blog post "${t.data.post.title}" on staging as change #${id}.\nPreview: ${pageUrl(`/blog/${slug}/`)}`);
+    }
+    if (t.kind === 'discarded-drafts') {
+      let back = 0, skipped = 0;
+      for (const v of t.data.values) {
+        const cur = store.get('staging', v.key);
+        if (JSON.stringify(cur ?? null) !== JSON.stringify(v.live)) { skipped++; continue; }
+        store.set(v.key, v.staging, actor, `Restored discarded draft ${v.key}`); back++;
+      }
+      render('staging'); store.markRestored(number);
+      return text(`Brought back ${back} discarded change(s) onto staging.${skipped ? ` ${skipped} could not be restored because that content was changed again since.` : ''}\nPreview: ${stagingUrl}`);
+    }
+    return fail('That entry cannot be restored automatically. ' + supportLine);
+  });
+
+  // ---------- out of scope requests ----------
+  server.registerTool('request_design_change', {
+    title: 'Pass a request to the web team',
+    description: `Use when the client asks for something this editor cannot do: layout or design changes, new sections or pages, menus, forms, SEO titles or meta descriptions, new features, domains or email. It logs the request for the web team and returns who to contact: ${support}.`,
+    inputSchema: { request: z.string().min(5).max(1000).describe('What the client wants, in their words'), page: z.string().max(100).optional() }
+  }, async ({ request, page }) => {
+    const id = store.addRequest(actor, cleanText(request), page);
+    return text(`This is outside what can be changed by chat, so it was logged for the web team as request #${id}.\nTell the client: ${supportLine}\n${cfg.support.map(c => `- ${c.name}: ${c.url}`).join('\n')}`);
   });
 
   // ---------- quick choices ----------

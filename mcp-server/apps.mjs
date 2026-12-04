@@ -88,9 +88,12 @@ $("#approve").onclick = async () => {
 $("#discard").onclick = async () => {
   if (!confirmDiscard) { confirmDiscard = true; $("#discard").textContent = "Tap again to discard everything"; return; }
   $("#discard").disabled = true;
-  const r = await app.callServerTool({ name: "discard_unpublished_changes", arguments: { confirm: true } });
+  // the double tap above is the client's confirmation; the first call returns the code for it
+  let r = await app.callServerTool({ name: "discard_unpublished_changes", arguments: {} });
+  const m = textOf(r).match(/confirm_code "([a-f0-9]{6})"/);
+  if (m) r = await app.callServerTool({ name: "discard_unpublished_changes", arguments: { confirm_code: m[1] } });
   if (r.isError) { status(textOf(r), "err"); return; }
-  status("All unpublished changes were discarded.", "ok");
+  status("All unpublished changes were discarded. They are kept in the deleted items log if you change your mind.", "ok");
   $("#approve").disabled = true;
   say("I discarded all unpublished changes.");
 };`);
