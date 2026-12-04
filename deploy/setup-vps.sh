@@ -20,9 +20,9 @@ apt-get update -y && apt-get install -y caddy
 npm install -g pm2
 
 id site >/dev/null 2>&1 || useradd -m -s /bin/bash site
-[ -d /home/site/app ] || sudo -u site git clone "$REPO" /home/site/app
+[ -d /home/site/app ] || sudo -H -u site git clone "$REPO" /home/site/app
 cd /home/site/app/mcp-server
-sudo -u site npm ci --omit=dev --no-audit --no-fund
+sudo -H -u site npm ci --omit=dev --no-audit --no-fund
 cat > .env <<ENV
 PORT=3300
 PUBLIC_URL=https://$DOMAIN
@@ -36,9 +36,9 @@ ENV
 chown site:site .env && chmod 600 .env
 mkdir -p /home/site/data && chown site:site /home/site/data
 
-sudo -u site pm2 start ecosystem.config.cjs
+sudo -H -u site pm2 start ecosystem.config.cjs
 env PATH=$PATH:/usr/bin pm2 startup systemd -u site --hp /home/site
-sudo -u site pm2 save
+sudo -H -u site pm2 save
 
 cat > /etc/caddy/Caddyfile <<CADDY
 $DOMAIN {
