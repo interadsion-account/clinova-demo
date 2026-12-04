@@ -1,6 +1,6 @@
 #!/bin/bash
 # Fresh Ubuntu 24.04 VPS -> Interadsion site server with HTTPS.
-# Fill in the four values below (or pass them as environment variables) and run as root.
+# Pass the values below as environment variables and run as root. Tokens may be given as sha256:<hash> so the real token never sits on the server.
 set -euo pipefail
 DOMAIN="${DOMAIN:-srv2157608.hstgr.cloud}"
 SITE_NAME="${SITE_NAME:-Clinova Dental}"

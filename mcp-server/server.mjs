@@ -44,14 +44,22 @@ const cfg = {
   noindexLive: env('NOINDEX_LIVE', 'true') === 'true',
   adminToken: env('ADMIN_TOKEN')
 };
-const clients = new Map(env('CLIENT_TOKENS').split(',').map(s => s.trim()).filter(Boolean).map(s => { const i = s.indexOf(':'); return [s.slice(0, i), { name: s.slice(i + 1) }]; }));
-for (const t of [...clients.keys(), cfg.adminToken]) if (t.length < 24) { console.error('Every token must be at least 24 characters.'); process.exit(1); }
+// Tokens can be stored as plain text or as "sha256:<hex of sha256(token)>", so the server never needs the real token on disk.
+const sha = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
+const parseTok = (t) => (t.startsWith('sha256:') ? t.slice(7).toLowerCase() : sha(t));
+const clients = new Map(env('CLIENT_TOKENS').split(',').map(s => s.trim()).filter(Boolean).map(s => {
+  const i = s.lastIndexOf(':'); const tok = s.slice(0, i);
+  if (!tok.startsWith('sha256:') && tok.length < 24) { console.error('Client tokens must be at least 24 characters.'); process.exit(1); }
+  return [parseTok(tok), { name: s.slice(i + 1) }];
+}));
+const adminHash = parseTok(cfg.adminToken);
+if (!cfg.adminToken.startsWith('sha256:') && cfg.adminToken.length < 24) { console.error('ADMIN_TOKEN must be at least 24 characters.'); process.exit(1); }
 
 fs.mkdirSync(path.join(cfg.dataDir, 'www'), { recursive: true });
 const site = new Site(cfg.siteDir, { siteName: cfg.siteName });
 const store = new Store(path.join(cfg.dataDir, 'site.db'));
 const stock = new Stock(store);
-const images = new ImageStore(path.join(cfg.dataDir, 'uploads'), path.join(cfg.dataDir, 'media'), env('UPLOAD_SECRET', crypto.createHash('sha256').update('upload:' + cfg.adminToken).digest('hex')));
+const images = new ImageStore(path.join(cfg.dataDir, 'uploads'), path.join(cfg.dataDir, 'media'), env('UPLOAD_SECRET', '') || sha('upload:' + cfg.adminToken));
 await images.init();
 
 function seedPosts() {
@@ -89,8 +97,8 @@ render('live'); render('staging');
 
 function findToken(token, list) {
   if (!token) return null;
-  const a = Buffer.from(token);
-  for (const [t, v] of list) { const b = Buffer.from(t); if (a.length === b.length && crypto.timingSafeEqual(a, b)) return v; }
+  const a = Buffer.from(sha(token), 'hex');
+  for (const [h, v] of list) { const b = Buffer.from(h, 'hex'); if (a.length === b.length && crypto.timingSafeEqual(a, b)) return v; }
   return null;
 }
 const usage = new Map();
@@ -156,7 +164,7 @@ app.post('/upload/:code', (req, res) => {
 });
 
 // ---------- admin ----------
-const admin = (req, res, next) => (findToken(req.params.token, [[cfg.adminToken, true]]) ? next() : res.status(404).send('Not found'));
+const admin = (req, res, next) => (findToken(req.params.token, [[adminHash, true]]) ? next() : res.status(404).send('Not found'));
 const adminState = () => ({ cfg, stockReady: stock.ready(), stockKeyEnd: (stock.key() || '').slice(-4), stockApp: stock.app(), publishes: store.publishes(10), log: store.log(15), pending: store.diff().length, clients: [...clients.values()].map(c => c.name) });
 app.get('/admin/:token', admin, (req, res) => res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').send(adminPage({ ...adminState(), base: '/admin/' + req.params.token }, req.query.msg)));
 app.post('/admin/:token/stock', admin, express.urlencoded({ extended: false }), (req, res) => {
