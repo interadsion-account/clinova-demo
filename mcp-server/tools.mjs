@@ -5,6 +5,8 @@ import crypto from 'node:crypto';
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
 import { slugify } from './engine.mjs';
 import { UI, reviewHtml, photosHtml, choicesHtml } from './apps.mjs';
+import { registerPartnerTools } from './partner.mjs';
+import { plain, isRich, sanitizeRich } from './rich.mjs';
 
 const text = (t, data) => ({ content: [{ type: 'text', text: data ? `${t}\n\n${JSON.stringify(data, null, 2)}` : t }] });
 const fail = (t) => ({ isError: true, content: [{ type: 'text', text: t }] });
@@ -42,11 +44,14 @@ const confirmCode = (...parts) => crypto.createHash('sha256').update(CONFIRM_SEC
 export function registerTools(server, ctx) {
   const { site, store, images, stock, client, cfg, render } = ctx;
   const actor = client.name;
+  const partner = client.role === 'partner';
   const stagingUrl = cfg.publicUrl + '/staging/';
   const liveUrl = cfg.publicUrl + '/';
   const pageUrl = (path, staging = true) => (staging ? cfg.publicUrl + '/staging' : cfg.publicUrl) + (path || '/');
   const stg = () => store.doc('staging');
-  const support = cfg.support.map(c => `${c.name}: ${c.url}`).join(' or ');
+  // Partners deal with Interadsion directly; clients see every contact
+  const contacts = client.role === 'partner' ? cfg.support.slice(0, 1) : cfg.support;
+  const support = contacts.map(c => `${c.name}: ${c.url}`).join(' or ');
   const supportLine = `For that, please contact ${support}.`;
   // First call shows what will be deleted and returns a code. The client must agree before the second call.
   function needConfirm(what, code, extra = '') {
@@ -139,7 +144,10 @@ export function registerTools(server, ctx) {
       label: c.label, items: (doc.collections[k] || []).map(x => ({ id: x.id, name: x.title || x.name })), min: c.min, max: c.max,
       own_pages: c.url ? `Each ${c.item_label} gets its own page at /${c.url}` : undefined, note: c.note
     }]));
-    return text(`Website: ${cfg.siteName}
+    const roleLine = partner
+      ? `You are signed in as ${actor}, an SEO partner. On top of the content tools you can add, edit, move and remove library sections, add links inside text with nofollow, sponsored or new tab options, change heading levels, meta titles and descriptions, canonical, noindex, JSON-LD schema, robots.txt, sitemap exclusions, redirects and search indexing. You publish your own changes with review_changes and publish_to_live. You cannot change the design, create new kinds of sections, add features (shop, booking, forms) or reach the server. ${store.setting('partner_can_create_pages') === '1' ? 'You can create new pages from the page template.' : 'New pages are requested from Interadsion (create_page logs the request).'}`
+      : `You are signed in as ${actor}, the website owner.`;
+    return text(`${roleLine}\n\nWebsite: ${cfg.siteName}
 Staging (drafts, safe to change): ${stagingUrl}
 Live (public): ${liveUrl}
 Changes waiting for approval: ${store.diff().length}
@@ -148,8 +156,7 @@ Editor version: 2. Tools in this version include review_changes, search_stock_ph
 
 How it works: every edit is saved on staging at once as a draft. The live site only changes when the client approves on the review card (review_changes, then publish_to_live).
 
-The client can change: text in marked places, images, button links, items in the lists below (add, edit, remove, reorder), and blog posts. Suggested lengths are guidance: longer text is saved with a warning.
-The client cannot change: layout, sections, page structure, design, menus, new pages, SEO titles or meta descriptions. ${supportLine} You can log the request for them with request_design_change.
+${partner ? 'Content tools: text, images, button links, list items (services, doctors, testimonials) and blog posts. Suggested lengths are guidance.' : 'The client can change: text in marked places, images, button links, items in the lists below (add, edit, remove, reorder), and blog posts. Suggested lengths are guidance: longer text is saved with a warning.\nThe client cannot change: layout, sections, page structure, design, menus, new pages, SEO titles or meta descriptions.'} ${supportLine} You can log requests with request_design_change.
 Deleting anything always needs the client's confirmation, and deleted items can be restored later (list_deleted_items).`, { pages, lists, blog_posts: Object.keys(doc.posts).length });
   });
 
@@ -196,14 +203,15 @@ Not live yet. When the client is done, call review_changes.`);
   server.registerTool('update_link', {
     title: 'Change a button link',
     description: 'Changes where a button goes. Use a link slot (ends in _link, see list_editable_content) or, for an item in a list, update_collection_item. Accepts: ' + linkHelp,
-    inputSchema: { slot: z.string(), url: z.string() }
-  }, async ({ slot, url }) => {
+    inputSchema: { slot: z.string(), url: z.string(), new_tab: z.boolean().optional().describe('Open in a new tab. Outside links open in a new tab by default.'), rel: z.array(z.enum(['nofollow', 'sponsored', 'ugc', 'noreferrer'])).optional() }
+  }, async ({ slot, url, new_tab, rel }) => {
     const s = site.slots.get(slot);
     if (!s || s.type !== 'link') return fail(`"${slot}" is not a link slot. Link slots end in _link. Use list_editable_content to find them.`);
     const doc = stg();
     const chk = checkLink(url, doc);
     if (chk.error) return fail(chk.error);
-    const id = save('slot:' + slot, chk.value, `Link ${slot} → ${chk.value}`);
+    const value = new_tab !== undefined || rel?.length ? { href: chk.value, new_tab: new_tab ?? /^https?:/.test(chk.value), rel: rel || [] } : chk.value;
+    const id = save('slot:' + slot, value, `Link ${slot} → ${chk.value}`);
     if (!id) return text('The button already points there.');
     return text(`Saved on staging as change #${id}. The "${doc.slots[s.label_slot] ?? s.label_slot}" button now goes to ${chk.value}.\nPreview: ${pageUrl(s.page === 'global' ? '/' : site.pageUrls[s.page])}`);
   });
@@ -230,8 +238,10 @@ Not live yet. When the client is done, call review_changes.`);
       if (!f) return { error: `Unknown field "${name}". Fields: ${Object.keys(defs).join(', ')}` };
       if (f.type === 'image') return { error: `Images are set with replace_image or use_stock_photo, not here (field ${name}).` };
       if (f.type === 'text') {
-        const t = cleanText(v); const c = checkLength(t, f.suggest, `"${name}"`);
-        if (c.error) return c; if (c.warning) warnings.push(c.warning); out[k] = t;
+        let val = cleanText(v);
+        if (partner && isRich(v)) { const r = sanitizeRich(v, checkLink, doc); if (r.error) return r; val = r.value; }
+        const c = checkLength(cleanText(plain(val)), f.suggest, `"${name}"`);
+        if (c.error) return c; if (c.warning) warnings.push(c.warning); out[k] = val;
       } else if (f.type === 'choice') {
         if (!f.options.includes(v)) return { error: `"${name}" must be one of: ${f.options.join(', ')}` }; out[k] = v;
       } else if (f.type === 'link') {
@@ -240,7 +250,11 @@ Not live yet. When the client is done, call review_changes.`);
         if (!Array.isArray(v)) return { error: `"${name}" must be a list of short lines.` };
         if (v.length < f.min || v.length > f.max) return { error: `"${name}" needs ${f.min} to ${f.max} lines.` };
         out[k] = [];
-        for (const line of v) { const t = cleanText(line); const c = checkLength(t, f.suggest, `A line in "${name}"`); if (c.error) return c; if (c.warning) warnings.push(c.warning); out[k].push(t); }
+        for (const line of v) {
+          let val = cleanText(line);
+          if (partner && isRich(line)) { const r = sanitizeRich(line, checkLink, doc); if (r.error) return r; val = r.value; }
+          const c = checkLength(cleanText(plain(val)), f.suggest, `A line in "${name}"`); if (c.error) return c; if (c.warning) warnings.push(c.warning); out[k].push(val);
+        }
       } else if (f.type === 'list') {
         if (!Array.isArray(v)) return { error: `"${name}" must be a list.` };
         if (v.length < f.min || v.length > f.max) return { error: `"${name}" needs ${f.min} to ${f.max} entries.` };
@@ -503,8 +517,17 @@ It still has a placeholder photo. Offer the client a stock photo (search_stock_p
       const s = site.slots.get(k);
       const preview = pageUrl(s?.page === 'global' || !s ? '/' : site.pageUrls[s.page]);
       if (s?.type === 'image') return { label: `Photo: ${k}`, images: [imgUrl(d.staging)].filter(Boolean), preview };
-      return { label: s?.type === 'link' ? `Button link: ${k}` : `Text: ${k}`, before: d.live ?? '', after: d.staging ?? '', preview };
+      const show = (v) => (v && typeof v === 'object' ? (v.html !== undefined ? plain(v) + ' (with links)' : v.href + (v.new_tab ? ', new tab' : '') + (v.rel?.length ? ', rel ' + v.rel.join(' ') : '')) : v ?? '');
+      return { label: s?.type === 'link' ? `Button link: ${k}` : `Text: ${k}`, before: show(d.live), after: show(d.staging), preview };
     }
+    if (ns === 'page') {
+      if (!d.live && d.staging?.custom) return { label: `New page ${k}: ${d.staging.title}`, preview: pageUrl(k) };
+      if (!d.staging && d.live?.custom) return { label: `Remove page ${k}` };
+      const f = Object.keys({ ...(d.live || {}), ...(d.staging || {}) }).filter(x => JSON.stringify(d.staging?.[x]) !== JSON.stringify(d.live?.[x]));
+      const names = { sections: 'sections', seo: 'SEO settings', headings: 'heading levels', title: 'title', intro: 'intro' };
+      return { label: `Page ${k}: ${f.map(x => names[x] || x).join(', ')}`, preview: pageUrl(k) };
+    }
+    if (ns === 'site') return { label: k === 'redirects' ? 'Redirects' : 'Site wide SEO (schema, robots, sitemap or indexing)' };
     if (ns === 'post') {
       if (!d.live) return { label: `New blog post: ${d.staging.title}`, after: d.staging.excerpt, images: [imgUrl(d.staging.image)].filter(Boolean), preview: pageUrl(`/blog/${k}/`) };
       if (!d.staging) return { label: `Remove blog post: ${d.live.title}` };
@@ -653,11 +676,33 @@ It still has a placeholder photo. Offer the client a stock photo (search_stock_p
       let back = 0, skipped = 0;
       for (const v of t.data.values) {
         const cur = store.get('staging', v.key);
-        if (JSON.stringify(cur ?? null) !== JSON.stringify(v.live)) { skipped++; continue; }
+        if (JSON.stringify(cur ?? null) !== JSON.stringify(v.live ?? null)) { skipped++; continue; }
         store.set(v.key, v.staging, actor, `Restored discarded draft ${v.key}`); back++;
       }
       render('staging'); store.markRestored(number);
       return text(`Brought back ${back} discarded change(s) onto staging.${skipped ? ` ${skipped} could not be restored because that content was changed again since.` : ''}\nPreview: ${stagingUrl}`);
+    }
+    if (t.kind === 'section') {
+      const p = t.data.path, pg = structuredClone(doc.pages?.[p] || {});
+      const rel = site.pages.find(r => site.pathOf(r) === p);
+      const list = pg.custom ? (pg.sections || []) : (Array.isArray(pg.sections) ? pg.sections : site.layout(doc, rel));
+      if (list.some(x => x.id === t.data.section.id)) return fail('That section is already on the page.');
+      list.splice(Math.min(t.data.position, list.length), 0, t.data.section);
+      const id = save('page:' + p, { ...pg, sections: list }, `Restored a section on ${p}`);
+      store.markRestored(number);
+      return text(`Restored the section on ${p} as change #${id}.\nPreview: ${pageUrl(p)}`);
+    }
+    if (t.kind === 'page') {
+      if (doc.pages?.[t.data.path]) return fail(`${t.data.path} exists again already.`);
+      const id = save('page:' + t.data.path, t.data.page, `Restored page ${t.data.path}`);
+      store.markRestored(number);
+      return text(`Restored ${t.data.path} as change #${id}.\nPreview: ${pageUrl(t.data.path)}`);
+    }
+    if (t.kind === 'redirect') {
+      const list = (doc.site?.redirects || []).filter(r => r.from !== t.data.from); list.push(t.data);
+      const id = save('site:redirects', list, `Restored redirect ${t.data.from}`);
+      store.markRestored(number);
+      return text(`Restored the redirect ${t.data.from} → ${t.data.to} as change #${id}.`);
     }
     return fail('That entry cannot be restored automatically. ' + supportLine);
   });
@@ -669,7 +714,7 @@ It still has a placeholder photo. Offer the client a stock photo (search_stock_p
     inputSchema: { request: z.string().min(5).max(1000).describe('What the client wants, in their words'), page: z.string().max(100).optional() }
   }, async ({ request, page }) => {
     const id = store.addRequest(actor, cleanText(request), page);
-    return text(`This is outside what can be changed by chat, so it was logged for the web team as request #${id}.\nTell the client: ${supportLine}\n${cfg.support.map(c => `- ${c.name}: ${c.url}`).join('\n')}`);
+    return text(`This is outside what can be changed by chat, so it was logged for the web team as request #${id}.\nTell the client: ${supportLine}\n${contacts.map(c => `- ${c.name}: ${c.url}`).join('\n')}`);
   });
 
   // ---------- quick choices ----------
@@ -686,4 +731,6 @@ It still has a placeholder photo. Offer the client a stock photo (search_stock_p
     content: [{ type: 'text', text: `Shown to the client with buttons:\n${question}\n${options.map((o, i) => `${i + 1}. ${o.label}${o.description ? ': ' + o.description : ''}`).join('\n')}\nIf buttons are not supported, the client can reply with a number. Wait for the answer.` }],
     structuredContent: { question, options }
   }));
+
+  if (partner) registerPartnerTools(server, ctx, { text, fail, stg, save, checkLink, cleanFields, needConfirm, confirmCode, pageUrl, supportLine, cleanText, resolveTarget });
 }

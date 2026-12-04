@@ -53,7 +53,7 @@ const parseTok = (t) => (t.startsWith('sha256:') ? t.slice(7).toLowerCase() : sh
 const clients = new Map(env('CLIENT_TOKENS').split(',').map(s => s.trim()).filter(Boolean).map(s => {
   const i = s.lastIndexOf(':'); const tok = s.slice(0, i);
   if (!tok.startsWith('sha256:') && tok.length < 24) { console.error('Client tokens must be at least 24 characters.'); process.exit(1); }
-  return [parseTok(tok), { name: s.slice(i + 1) }];
+  return [parseTok(tok), { name: s.slice(i + 1), role: 'client' }];
 }));
 const adminHash = parseTok(cfg.adminToken);
 if (!cfg.adminToken.startsWith('sha256:') && cfg.adminToken.length < 24) { console.error('ADMIN_TOKEN must be at least 24 characters.'); process.exit(1); }
@@ -87,13 +87,20 @@ if (store.isEmpty()) {
 }
 else { const n = store.addMissing(site.defaults()); if (n) console.log(`Added ${n} new content keys from templates`); }
 
+let liveRedirects = new Map();
+let liveIndexing = !cfg.noindexLive;
 const www = { live: path.join(cfg.dataDir, 'www', 'live'), staging: path.join(cfg.dataDir, 'www', 'staging') };
 function render(which) {
   const t = Date.now();
   const files = site.render(store.doc(which), which === 'live'
     ? { base: '/', staging: false, noindex: cfg.noindexLive, siteUrl: cfg.publicUrl + '/' }
-    : { base: '/staging/', staging: true });
+    : { base: '/staging/', staging: true, siteUrl: cfg.publicUrl + '/staging/' });
   publishDir(files, www[which]);
+  if (which === 'live') {
+    const doc = store.doc('live');
+    liveRedirects = new Map(site.redirects(doc).map(r => [r.from.replace(/\/$/, '') || '/', r]));
+    liveIndexing = doc.site?.seo?.allow_indexing ?? !cfg.noindexLive;
+  }
   console.log(`Rendered ${which}: ${files.size} files in ${Date.now() - t} ms`);
 }
 render('live'); render('staging');
@@ -127,11 +134,28 @@ Rules:
 - The client cannot change layout, design, sections, pages, menus, forms, SEO titles or meta descriptions. When they ask for anything like that, or anything these tools cannot do, call request_design_change to log it and tell them to contact ${cfg.support.map(c => `${c.name} (${c.url})`).join(' or ')}. Always include the links.
 - Deleting anything (a list item, a blog post, unpublished drafts, a publish) needs the client's explicit yes. The delete tools return a confirm_code on the first call: ask with ask_client buttons, and only call again with the code if they say yes. Deleted things are kept: list_deleted_items and restore_deleted_item bring them back.`;
 
+function findClient(token) {
+  const c = findToken(token, clients);
+  if (c) return c;
+  if (!token || token.length < 24) return null;
+  const a = store.accessByHash(sha(token));
+  if (!a) return null;
+  store.touchAccess(a.id);
+  return { name: a.name, role: a.role };
+}
+const partnerInstructions = () => `You help the SEO partner work on the website "${cfg.siteName}". Call get_site_overview first.
+Rules:
+- You work only through these tools. There is no file, server or code access.
+- Pages are built from the section library (list_section_library). Use get_page_structure before changing a page. Never imitate a design that is not in the library; a new kind of section, a new feature (shop, booking, forms) or a design change is a request: call request_design_change and point them to ${cfg.support[0].name} (${cfg.support[0].url}).
+- For SEO work use set_page_seo, set_schema, set_heading_level, audit_page_seo, add_text_link, edit_text_link, set_image_link, add_redirect and set_robots_and_sitemap. Keep one H1 per page and no skipped heading levels. Keep meta descriptions under 160 characters.
+- Every edit lands on staging first. Publish with review_changes and publish_to_live when the partner says so.
+- Anything that deletes (sections, pages, redirects, list items, posts, drafts, indexing off) needs an explicit yes: the tool returns a confirm_code, ask with ask_client, then call again with the code. Deleted things can be restored with restore_deleted_item.`;
+
 async function handleMcp(req, res, token) {
-  const client = findToken(token, clients);
+  const client = findClient(token);
   if (!client) return res.status(401).json({ jsonrpc: '2.0', error: { code: -32001, message: 'Invalid or missing access token' }, id: null });
   if (req.body?.method === 'tools/call' && !allow(client.name)) return res.status(429).json({ jsonrpc: '2.0', error: { code: -32002, message: 'Too many changes in the last hour. Please try again later.' }, id: req.body?.id ?? null });
-  const server = new McpServer({ name: 'interadsion-site', version: '2.0.0' }, { instructions: instructions() });
+  const server = new McpServer({ name: 'interadsion-site', version: '2.1.0' }, { instructions: client.role === 'partner' ? partnerInstructions() : instructions() });
   registerTools(server, { site, store, images, stock, client, cfg, render });
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   res.on('close', () => { transport.close(); server.close(); });
@@ -169,7 +193,7 @@ app.post('/upload/:code', (req, res) => {
 
 // ---------- admin ----------
 const admin = (req, res, next) => (findToken(req.params.token, [[adminHash, true]]) ? next() : res.status(404).send('Not found'));
-const adminState = () => ({ cfg, stockReady: stock.ready(), stockKeyEnd: (stock.key() || '').slice(-4), stockApp: stock.app(), publishes: store.publishes(10), log: store.log(15), pending: store.diff().length, requests: store.requests(15), trash: store.trash(10), clients: [...clients.values()].map(c => c.name) });
+const adminState = () => ({ access: store.accessList(), partnerPages: store.setting('partner_can_create_pages') === '1', cfg, stockReady: stock.ready(), stockKeyEnd: (stock.key() || '').slice(-4), stockApp: stock.app(), publishes: store.publishes(10), log: store.log(15), pending: store.diff().length, requests: store.requests(15), trash: store.trash(10), clients: [...clients.values()].map(c => c.name) });
 app.get('/admin/:token', admin, (req, res) => res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').send(adminPage({ ...adminState(), base: '/admin/' + req.params.token }, req.query.msg)));
 app.post('/admin/:token/stock', admin, express.urlencoded({ extended: false }), (req, res) => {
   const key = String(req.body.key || '').trim(), appName = String(req.body.app || '').trim();
@@ -177,6 +201,20 @@ app.post('/admin/:token/stock', admin, express.urlencoded({ extended: false }), 
   else if (key) { if (!/^[A-Za-z0-9_-]{20,100}$/.test(key)) return res.redirect(303, `/admin/${req.params.token}?msg=` + encodeURIComponent('That does not look like an Unsplash Access Key.')); store.setting('unsplash_access_key', key); }
   if (appName) store.setting('unsplash_app_name', appName.replace(/[^a-z0-9_-]/gi, '_'));
   res.redirect(303, `/admin/${req.params.token}?msg=` + encodeURIComponent('Stock photo settings saved.'));
+});
+app.post('/admin/:token/access', admin, express.urlencoded({ extended: false }), (req, res) => {
+  const back = (m) => res.redirect(303, `/admin/${req.params.token}?msg=` + encodeURIComponent(m));
+  if (req.body.revoke) { store.revokeAccess(+req.body.revoke); return back('Access link revoked. It stops working immediately.'); }
+  const name = String(req.body.name || '').trim().slice(0, 60), role = req.body.role === 'partner' ? 'partner' : 'client';
+  if (name.length < 2) return back('Give the access link a name, for example "Edge Point SEO team".');
+  const token = crypto.randomBytes(24).toString('hex');
+  store.addAccess(name, role, sha(token));
+  // Shown once, never stored in plain text
+  res.set('Cache-Control', 'no-store').send(adminPage({ ...adminState(), base: '/admin/' + req.params.token, newLink: { name, role, url: `${cfg.publicUrl}/mcp/${token}` } }, 'Access link created. Copy it now: it is shown only once.'));
+});
+app.post('/admin/:token/settings', admin, express.urlencoded({ extended: false }), (req, res) => {
+  store.setting('partner_can_create_pages', req.body.partner_pages ? '1' : '0');
+  res.redirect(303, `/admin/${req.params.token}?msg=` + encodeURIComponent('Settings saved.'));
 });
 app.post('/admin/:token/stock-test', admin, async (req, res) => {
   try { const r = await stock.search('dentist', {}); res.redirect(303, `/admin/${req.params.token}?msg=` + encodeURIComponent(`Key works: ${r.total} photos for "dentist".`)); }
@@ -210,7 +248,11 @@ app.use('/staging/media', media);
 app.use('/staging', express.static(www.staging, statics));
 app.use('/assets', assets);
 app.use('/media', media);
-app.use((req, res, next) => { if (cfg.noindexLive) res.set('X-Robots-Tag', 'noindex'); res.set('Cache-Control', 'no-cache'); next(); });
+app.use((req, res, next) => {
+  const r = liveRedirects.get(req.path.replace(/\/$/, '') || '/');
+  if (r) return res.redirect(r.code || 301, r.to);
+  if (!liveIndexing) res.set('X-Robots-Tag', 'noindex'); res.set('Cache-Control', 'no-cache'); next();
+});
 app.use(express.static(www.live, statics));
 app.use((req, res) => {
   const base = req.path.startsWith('/staging/') ? '/staging/' : '/';

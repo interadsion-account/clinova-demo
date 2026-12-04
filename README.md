@@ -24,6 +24,20 @@ Flow: every edit saves to staging at once and staging re-renders in about 0.1 se
 
 GitHub only holds the templates and server code. Client content never goes to GitHub.
 
+## Roles
+
+Access links are created on the admin page (only a hash of each token is stored). Each link has a role:
+
+- Client: text, images, button links, list items (services, doctors, testimonials) and blog posts. Anything else becomes a logged request with the Interadsion and partner contact links.
+- SEO partner: everything a client can do, plus sections from the section library (add, edit, move, remove), links inside text with new tab, nofollow, sponsored and ugc, image links, heading levels, meta title and description, canonical, noindex, social tags, JSON-LD schema, robots.txt, sitemap exclusions, 301 redirects, search indexing and an on-page SEO check. New pages from the page template only when Interadsion switches it on for that site.
+- Nobody: design system, new section types, new features, code, server or files. Those are Interadsion requests.
+
+Every role works on staging first, every change is logged, deletes need a confirmation code and go to the deleted items log.
+
+## Section library
+
+`site/_sections/<type>.html` plus `site/_sections/library.json` (fields, required fields, defaults). Interadsion designs these per website before launch. The built-in sections of each page can be moved or removed by the SEO partner but not changed in design. New pages use `site/_page.html`.
+
 ## Template rules
 
 - Text: `data-slot="page.section.name" data-max="60"`. `data-max` is the suggested length. Longer text is saved with a warning; a hidden cap (3 times the suggestion) stops pasted essays from breaking the page.

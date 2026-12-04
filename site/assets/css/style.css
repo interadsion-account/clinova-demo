@@ -521,3 +521,16 @@ h1.reveal,h2.reveal,p.reveal{filter:blur(8px)}
 .footer__credits:hover{opacity:1;text-decoration:underline}
 .credits-list{list-style:none;padding:0;margin:40px 0 0;display:grid;gap:12px;font-size:15px}
 .credits-list a{color:inherit}
+
+/* section library */
+.lib-text__inner{max-width:860px}
+.lib-text__inner .h2{margin-bottom:28px}
+.lib-text__body p,.prose-block div p{font-size:17px;line-height:1.65;margin-bottom:16px}
+.lib-text__body a,.prose-block a,.lib-faq__answer a,[data-rich] a{color:var(--green);text-decoration:underline;text-underline-offset:3px}
+.lib-faq__head{max-width:780px;margin-bottom:40px}
+.lib-faq__list{max-width:980px}
+.lib-faq__item summary h3{font-size:22px;line-height:1.3;font-weight:500}
+.lib-faq__answer{padding:0 30px 28px;font-size:16px;line-height:1.65}
+.page-hero-plain{padding-top:190px;padding-bottom:40px}
+.page-hero-plain p{font-size:18px;max-width:680px;margin-top:22px}
+@media (max-width:900px){.page-hero-plain{padding-top:130px;padding-bottom:20px}.lib-faq__answer{padding:0 22px 22px}}

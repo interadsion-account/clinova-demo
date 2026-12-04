@@ -24,6 +24,9 @@ export class Store {
       CREATE TABLE IF NOT EXISTS trash (
         id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, actor TEXT NOT NULL, kind TEXT NOT NULL,
         label TEXT NOT NULL, data TEXT NOT NULL, restored_at TEXT);
+      CREATE TABLE IF NOT EXISTS access (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, role TEXT NOT NULL, hash TEXT NOT NULL UNIQUE,
+        created_at TEXT NOT NULL, revoked_at TEXT, last_used_at TEXT);
       CREATE TABLE IF NOT EXISTS requests (
         id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, actor TEXT NOT NULL, request TEXT NOT NULL, page TEXT, status TEXT NOT NULL DEFAULT 'open');
     `);
@@ -140,6 +143,12 @@ export class Store {
   markRestored(id) { this.db.prepare('UPDATE trash SET restored_at=? WHERE id=?').run(this.now(), id); }
   addRequest(actor, request, page) { return Number(this.db.prepare('INSERT INTO requests(at,actor,request,page) VALUES(?,?,?,?)').run(this.now(), actor, request, page || null).lastInsertRowid); }
   requests(limit = 20) { return this.db.prepare('SELECT * FROM requests ORDER BY id DESC LIMIT ?').all(limit); }
+  // Access links: only a hash of each token is stored
+  addAccess(name, role, hash) { return Number(this.db.prepare('INSERT INTO access(name,role,hash,created_at) VALUES(?,?,?,?)').run(name, role, hash, this.now()).lastInsertRowid); }
+  accessList() { return this.db.prepare('SELECT id,name,role,created_at,revoked_at,last_used_at FROM access ORDER BY id DESC').all(); }
+  accessByHash(hash) { return this.db.prepare('SELECT * FROM access WHERE hash=? AND revoked_at IS NULL').get(hash) || null; }
+  touchAccess(id) { this.db.prepare('UPDATE access SET last_used_at=? WHERE id=?').run(this.now(), id); }
+  revokeAccess(id) { this.db.prepare('UPDATE access SET revoked_at=? WHERE id=? AND revoked_at IS NULL').run(this.now(), id); }
   log(limit = 20, key) {
     return key
       ? this.db.prepare('SELECT * FROM changes WHERE key LIKE ? ORDER BY id DESC LIMIT ?').all(key + '%', limit)
@@ -158,14 +167,16 @@ export function flatten(doc) {
   for (const [k, v] of Object.entries(doc.slots || {})) o['slot:' + k] = v;
   for (const [k, v] of Object.entries(doc.collections || {})) o['col:' + k] = v;
   for (const [k, v] of Object.entries(doc.posts || {})) o['post:' + k] = v;
+  for (const [k, v] of Object.entries(doc.pages || {})) o['page:' + k] = v;
+  for (const [k, v] of Object.entries(doc.site || {})) o['site:' + k] = v;
   return o;
 }
 export function unflatten(rows) {
-  const doc = { slots: {}, collections: {}, posts: {} };
+  const doc = { slots: {}, collections: {}, posts: {}, pages: {}, site: {} };
   for (const { key, value } of rows) {
     const i = key.indexOf(':');
     const ns = key.slice(0, i), k = key.slice(i + 1), v = JSON.parse(value);
-    if (ns === 'slot') doc.slots[k] = v; else if (ns === 'col') doc.collections[k] = v; else if (ns === 'post') doc.posts[k] = v;
+    if (ns === 'slot') doc.slots[k] = v; else if (ns === 'col') doc.collections[k] = v; else if (ns === 'post') doc.posts[k] = v; else if (ns === 'page') doc.pages[k] = v; else if (ns === 'site') doc.site[k] = v;
   }
   return doc;
 }

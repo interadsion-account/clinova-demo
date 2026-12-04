@@ -13,6 +13,17 @@ button{background:#2E513E;color:#fff;border:0;border-radius:99px;padding:10px 18
 <h1>${esc(s.cfg.siteName)}</h1>
 <p class="muted">Interadsion admin. Live: <a href="${esc(s.cfg.publicUrl)}/">${esc(s.cfg.publicUrl)}/</a> · Staging: <a href="${esc(s.cfg.publicUrl)}/staging/">/staging/</a> · ${s.pending} change(s) waiting for approval · Client tokens: ${esc(s.clients.join(', '))}</p>
 ${msg ? `<p class="msg">${esc(msg)}</p>` : ''}
+${s.newLink ? `<section style="border:2px solid #2E513E"><h2>New access link for ${esc(s.newLink.name)} (${s.newLink.role === 'partner' ? 'SEO partner' : 'client'})</h2>
+<p>Copy this now. It is shown only once and works like a password. Add it in Claude as a custom connector.</p>
+<input type="text" readonly value="${esc(s.newLink.url)}" onclick="this.select()"></section>` : ''}
+<section><h2>Access links</h2>
+<p class="muted">Client: content edits only. SEO partner: content plus sections from the library, links with nofollow or sponsored, headings, meta tags, schema, robots, sitemap and redirects. Nobody gets server, code or design access.</p>
+<table>${(s.access || []).map(a => `<tr><td>${esc(a.name)}</td><td>${a.role === 'partner' ? 'SEO partner' : 'Client'}</td><td>${a.last_used_at ? 'used ' + t(a.last_used_at) : 'not used yet'}</td><td>${a.revoked_at ? '<span class="no">revoked</span>' : `<form method="post" action="${s.base}/access" style="margin:0"><button class="ghost" name="revoke" value="${a.id}">Revoke</button></form>`}</td></tr>`).join('') || '<tr><td>No access links yet. The original client link from the server setup still works.</td></tr>'}</table>
+<form method="post" action="${s.base}/access" style="margin-top:14px"><label>Name<input type="text" name="name" placeholder="Edge Point SEO team"></label>
+<label style="display:block;margin-bottom:12px">Role <select name="role" style="font:inherit;padding:8px;border-radius:8px"><option value="partner">SEO partner</option><option value="client">Client</option></select></label>
+<button>Create access link</button></form>
+<form method="post" action="${s.base}/settings" style="margin-top:18px"><label><input type="checkbox" name="partner_pages" value="1" ${s.partnerPages ? 'checked' : ''}> SEO partner can create new pages from the page template and section library</label> <button class="ghost">Save</button></form>
+</section>
 <section><h2>Stock photos (Unsplash)</h2>
 <p>Status: ${s.stockReady ? `<b class="ok">On</b>, key ending in ${esc(s.stockKeyEnd)}` : '<b class="no">Off</b>, no key saved'}. The key is stored on this server only. Clients and Claude never see it.</p>
 <form method="post" action="${s.base}/stock"><label>Unsplash Access Key<input type="password" name="key" autocomplete="off" placeholder="${s.stockReady ? 'Leave empty to keep the current key' : 'Paste the Access Key (not the Secret Key)'}"></label>
