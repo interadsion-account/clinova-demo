@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dental tips and advice | Clinova Blog</title>
+  <meta name="description" content="Practical dental tips, treatment guides and oral health advice from the Clinova dental team.">
+  <!--HEAD-->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Playfair+Display:ital,wght@1,400;1,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{base}}assets/css/style.css">
+  <link rel="icon" href="{{base}}assets/img/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<!--BANNER-->
+<!--HEADER-->
+
+<main class="blog-page">
+  <section class="container blog-page__hero">
+    <h1 class="h1-page"><span data-slot="blog.hero.title" data-max="20">All of</span> <em class="accent" data-slot="blog.hero.title_accent" data-max="20">our blog</em></h1>
+    <div data-blog-featured></div>
+  </section>
+  <section class="container blog-page__list">
+    <span class="tag" data-slot="blog.list.tag" data-max="20">Latest</span>
+    <h2 class="h2"><span data-slot="blog.list.title" data-max="20">Our</span> <em class="accent" data-slot="blog.list.title_accent" data-max="24">latest articles</em></h2>
+    <div class="filters" data-blog-filters></div>
+    <div class="blog-grid" data-blog-all></div>
+  </section>
+</main>
+
+<!--FOOTER-->
+<script src="{{base}}assets/js/main.js" defer></script>
+</body>
+</html>

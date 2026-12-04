@@ -1,0 +1,172 @@
+{
+  "home.hero.title": "Because every",
+  "home.hero.title_accent": "smile matters",
+  "home.hero.text": "A healthy smile shapes how you feel every day. We look after it with gentle hands, honest advice and modern care.",
+  "home.hero.button": "Book your appointment",
+  "home.hero.badge_title": "Healthy Smiles",
+  "home.hero.badge_text": "Trusted by thousands",
+  "home.hero.stat1_value": "100%",
+  "home.hero.stat1_label": "Satisfaction",
+  "home.hero.stat2_value": "4.98",
+  "home.hero.stat3_value": "150",
+  "home.hero.stat3_label": "Reviews",
+  "home.hero.card_title": "Excellence is a habit we practise every single day",
+  "home.hero.card_text": "Award winning specialist orthodontists",
+  "home.services.tag": "Services",
+  "home.services.title": "Explore our full range of",
+  "home.services.title_accent": "dental treatments",
+  "home.services.button": "Ask about a treatment",
+  "home.services.s1_title": "Dental Implants",
+  "home.services.s1_price": "From RM 850",
+  "home.services.s2_title": "Children's Dentistry",
+  "home.services.s2_price": "From RM 150",
+  "home.services.s3_title": "Root Canal Treatment",
+  "home.services.s3_price": "From RM 600",
+  "home.services.s4_title": "Scaling and Polishing",
+  "home.services.s4_price": "From RM 120",
+  "home.services.s5_title": "Teeth Whitening",
+  "home.services.s5_price": "From RM 700",
+  "home.about.tag": "About the clinic",
+  "home.about.title": "Our clinic has just been renewed with the latest equipment in a bright, calm space.",
+  "home.about.title_accent": "The look is new but the welcome is the same: friendly, family focused and professional.",
+  "home.about.card1_title": "400+ successful consultations every month",
+  "home.about.card1_text": "Families have trusted us for years with their check ups and treatments. We are proud to be the clinic people recommend to the ones they love.",
+  "home.about.image1_label": "Same day appointments",
+  "home.about.card2_title": "4.9 out of 5 patient rating",
+  "home.about.card2_text": "We listen first, explain every option clearly and only recommend what you really need. That is why our patients keep coming back.",
+  "home.about.image2_label": "5000+ happy patients",
+  "home.about.button": "Meet the team",
+  "home.offer.tag": "What we offer",
+  "home.offer.title": "More than a dental visit,",
+  "home.offer.title_accent": "real care for your smile",
+  "home.offer.text": "From your first check up to your final smile, we plan every step with you. No rushing, no hard selling, just clear answers and treatment you can feel good about.",
+  "home.offer.point1": "Every treatment plan is explained in plain words, with costs agreed before we begin.",
+  "home.offer.point2": "Nervous about the dentist? Our team takes extra time so you feel relaxed from the moment you walk in.",
+  "home.offer.point3": "Modern digital x rays and sterilisation in every room, to the highest safety standard.",
+  "home.offer.button": "Book your appointment",
+  "home.feature.word1": "Prevention",
+  "home.feature.word2": "Precision",
+  "home.feature.word3": "Hygiene",
+  "home.team.tag": "Our team",
+  "home.team.title": "Great care starts with",
+  "home.team.title_accent": "the right people",
+  "home.team.text": "From routine check ups to complex treatment, our dentists bring years of experience and a gentle touch to every visit.",
+  "home.team.button": "Book your appointment",
+  "home.team.d1_years": "20+ years of experience",
+  "home.team.d1_name": "Dr. Daniel Lim",
+  "home.team.d1_role": "Founder and Implant Specialist",
+  "home.team.d2_years": "15+ years of experience",
+  "home.team.d2_name": "Dr. Aisyah Rahman",
+  "home.team.d2_role": "Head of Oral Surgery",
+  "home.team.d3_years": "12+ years of experience",
+  "home.team.d3_name": "Dr. Marcus Tan",
+  "home.team.d3_role": "Consultant Orthodontist",
+  "home.testimonials.tag": "Testimonials",
+  "home.testimonials.title": "Celebrating smiles,",
+  "home.testimonials.title_accent": "one patient at a time",
+  "home.testimonials.q1_quote": "\"The team made my whole visit calm and easy. For the first time in years I actually enjoy smiling in photos.\"",
+  "home.testimonials.q1_name": "Jason Wong",
+  "home.testimonials.q2_quote": "\"Everyone was so welcoming and the treatment was quick and painless. I have never felt this relaxed at a dentist.\"",
+  "home.testimonials.q2_name": "Nurul Huda",
+  "home.testimonials.q3_quote": "\"They explained every step with patience and the result was better than I hoped. A clinic I can truly trust.\"",
+  "home.testimonials.q3_name": "Priya Nair",
+  "home.marquee.word": "Complete",
+  "home.marquee.word_accent": "Dental Care",
+  "home.benefits.tag": "Benefits",
+  "home.benefits.title": "Your well-being",
+  "home.benefits.title_accent": "always comes first",
+  "home.benefits.text": "At Clinova you get more than a quick fix. We look at your whole mouth, your habits and your goals, then build a plan that fits your life and budget. Follow up messages, reminders and aftercare tips come as standard, so you are never left guessing between visits.",
+  "home.benefits.button": "Book your appointment",
+  "home.blog.tag": "Our blog",
+  "home.blog.title": "Trusted advice from",
+  "home.blog.title_accent": "our dentists",
+  "home.blog.button": "View all articles",
+  "home.hero.image1": {
+    "src": "https://images.unsplash.com/photo-1606811842243-af7e16970c1f?auto=format&fit=crop&w=1400&q=80",
+    "alt": "Dentist smiling in a bright treatment room"
+  },
+  "home.hero.image2": {
+    "src": "https://images.unsplash.com/photo-1777331903190-341a3dd0441b?auto=format&fit=crop&w=1400&q=80",
+    "alt": "Dentist talking with a patient in the dental chair"
+  },
+  "home.hero.image3": {
+    "src": "https://images.unsplash.com/photo-1663755787934-3742b0f5983a?auto=format&fit=crop&w=1400&q=80",
+    "alt": "Patient smiling at the dentist after treatment"
+  },
+  "home.services.s1_image": {
+    "src": "https://images.unsplash.com/photo-1771442873035-474765b40ac6?auto=format&fit=crop&w=800&q=80",
+    "alt": "Dental implant and crown held in a gloved hand"
+  },
+  "home.services.s2_image": {
+    "src": "https://images.unsplash.com/photo-1663755489920-5e09f66d011a?auto=format&fit=crop&w=800&q=80",
+    "alt": "Dentist checking a patient's teeth"
+  },
+  "home.services.s3_image": {
+    "src": "https://images.unsplash.com/photo-1662837625421-5fd8ed6131a0?auto=format&fit=crop&w=800&q=80",
+    "alt": "Dentist treating a patient"
+  },
+  "home.services.s4_image": {
+    "src": "https://images.unsplash.com/photo-1606811971618-4486d14f3f99?auto=format&fit=crop&w=800&q=80",
+    "alt": "Dental check up with mirror and probe"
+  },
+  "home.services.s5_image": {
+    "src": "https://images.unsplash.com/photo-1677026010083-78ec7f1b84ed?auto=format&fit=crop&w=800&q=80",
+    "alt": "Close up of a bright white smile"
+  },
+  "home.about.image1": {
+    "src": "https://images.unsplash.com/photo-1663185551550-f8f56529ac5e?auto=format&fit=crop&w=800&q=80",
+    "alt": "Dentist wearing a mask and loupes during treatment"
+  },
+  "home.about.image2": {
+    "src": "https://images.unsplash.com/photo-1631051103633-24959376b92d?auto=format&fit=crop&w=800&q=80",
+    "alt": "Patient relaxing in the dental chair"
+  },
+  "home.offer.image": {
+    "src": "https://images.unsplash.com/photo-1629909613654-28e377c37b09?auto=format&fit=crop&w=1200&q=80",
+    "alt": "Modern treatment room with dental chair"
+  },
+  "home.feature.image": {
+    "src": "https://images.unsplash.com/photo-1598256989800-fe5f95da9787?auto=format&fit=crop&w=1800&q=80",
+    "alt": "Bright treatment room ready for the next patient"
+  },
+  "home.team.d1_image": {
+    "src": "https://images.unsplash.com/photo-1712215544003-af10130f8eb3?auto=format&fit=crop&w=600&q=80",
+    "alt": "Portrait of Dr. Daniel Lim"
+  },
+  "home.team.d2_image": {
+    "src": "https://images.unsplash.com/photo-1642541724244-83d49288a86b?auto=format&fit=crop&w=600&q=80",
+    "alt": "Portrait of Dr. Aisyah Rahman"
+  },
+  "home.team.d3_image": {
+    "src": "https://images.unsplash.com/photo-1645066928295-2506defde470?auto=format&fit=crop&w=600&q=80",
+    "alt": "Portrait of Dr. Marcus Tan"
+  },
+  "home.testimonials.q1_image": {
+    "src": "https://images.unsplash.com/photo-1613419441661-6a5af1751d30?auto=format&fit=crop&w=800&q=80",
+    "alt": "Portrait of Jason Wong"
+  },
+  "home.testimonials.q2_image": {
+    "src": "https://images.unsplash.com/photo-1662850886700-4ec19bd30d11?auto=format&fit=crop&w=800&q=80",
+    "alt": "Portrait of Nurul Huda"
+  },
+  "home.testimonials.q3_image": {
+    "src": "https://images.unsplash.com/photo-1669689290695-7f0efe5d4c8e?auto=format&fit=crop&w=800&q=80",
+    "alt": "Portrait of Priya Nair"
+  },
+  "home.benefits.image": {
+    "src": "https://images.unsplash.com/photo-1606811841689-23dfddce3e95?auto=format&fit=crop&w=1000&q=80",
+    "alt": "Dentist explaining a treatment plan"
+  },
+  "blog.hero.title": "All of",
+  "blog.hero.title_accent": "our blog",
+  "blog.list.tag": "Latest",
+  "blog.list.title": "Our",
+  "blog.list.title_accent": "latest articles",
+  "global.footer.tagline": "Bringing out the best",
+  "global.footer.tagline_accent": "in your smile",
+  "global.footer.phone": "+603 1234 5678",
+  "global.footer.address": "12 Jalan Bukit Indah, 47810 Petaling Jaya, Selangor",
+  "global.footer.hours": "Mon to Sat, 9am to 6pm",
+  "global.footer.form_tag": "Appointment",
+  "global.footer.form_title": "Book your appointment"
+}
