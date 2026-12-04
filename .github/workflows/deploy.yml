@@ -3,7 +3,7 @@ name: Build and deploy (live + staging)
 on:
   push:
     branches: [main]
-    paths-ignore: ['mcp-server/**', '*.md']
+    paths-ignore: ['mcp-server/**']
   workflow_dispatch:
 
 permissions:
