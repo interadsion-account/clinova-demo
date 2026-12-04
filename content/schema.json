@@ -462,7 +462,7 @@
       "max": 28,
       "page": "home",
       "section": "team",
-      "default": "Dr. Aisyah Rahman"
+      "default": "Dr. Arjun Menon"
     },
     {
       "id": "home.team.d2_role",
@@ -793,7 +793,7 @@
       "section": "team",
       "default": {
         "src": "https://images.unsplash.com/photo-1642541724244-83d49288a86b?auto=format&fit=crop&w=600&q=80",
-        "alt": "Portrait of Dr. Aisyah Rahman"
+        "alt": "Portrait of Dr. Arjun Menon"
       }
     },
     {

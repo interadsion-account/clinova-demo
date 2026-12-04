@@ -2,7 +2,7 @@
 title: Helping your child feel calm at the dentist
 date: 2026-11-03
 category: Family
-author: Dr. Aisyah Rahman
+author: Dr. Arjun Menon
 excerpt: A good first visit sets the tone for life. These simple tips help children walk in curious instead of scared.
 image: https://images.unsplash.com/photo-1663755489920-5e09f66d011a?auto=format&fit=crop&w=1400&q=80
 image_alt: Dentist gently checking a patient's teeth

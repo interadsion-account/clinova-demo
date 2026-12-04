@@ -44,7 +44,7 @@ p{margin:0}
 .btn--green .btn__icon{background:transparent;color:var(--ink);border:1px solid var(--ink);border-left:0}
 .btn--yellow .btn__label{background:var(--yellow);color:var(--ink);border-color:var(--yellow)}
 .btn--yellow .btn__icon{background:transparent;color:var(--white);border:1px solid rgba(255,255,255,.7);border-left:0}
-.btn--white .btn__label{background:var(--white);border-color:var(--white)}
+.btn--white .btn__label{background:var(--white);border-color:var(--white);color:var(--ink)}
 .btn--white .btn__icon{background:transparent;color:var(--white);border:1px solid rgba(255,255,255,.7);border-left:0}
 
 /* staging banner */
@@ -69,9 +69,8 @@ p{margin:0}
 /* hero */
 .hero{display:grid;grid-template-columns:1fr 1fr;gap:30px;padding:20px var(--pad) 20px 0;min-height:max(760px,100vh);max-width:1440px;margin:0 auto}
 .hero__left{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:150px var(--pad) 0}
-.hero__title{font-size:clamp(56px,6.4vw,92px);line-height:1.1;letter-spacing:-.02em;font-weight:500}
-.hero__title span{display:block;max-width:7ch;margin:0 auto}
-.hero__title .accent{display:block;font-size:1.02em}
+.hero__title{font-size:clamp(56px,6.4vw,92px);line-height:1.1;letter-spacing:-.02em;font-weight:500;max-width:6.6em;margin:0 auto}
+.hero__title .accent{font-size:1.02em}
 .hero__text{max-width:520px;margin:26px auto 30px;font-size:18px}
 .hero__stats{margin-top:auto;align-self:stretch;display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;align-items:center;background:var(--white);border:1px solid rgba(5,13,9,.08);border-radius:var(--radius-sm);padding:18px 10px;margin-left:calc(var(--pad) * -1 + 40px);margin-right:-10px}
 .stat{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:15px;border-left:1px solid rgba(5,13,9,.12);padding:0 8px}
@@ -79,8 +78,8 @@ p{margin:0}
 .stat strong{font-size:24px;font-weight:500}
 .stat--badge{flex-direction:row;gap:8px;text-align:center}
 .stat--badge div{display:flex;flex-direction:column;line-height:1.2}
-.stat--badge strong{font-size:22px}
-.stat--badge span{font-size:14px}
+.stat--badge strong{font-size:22px;white-space:nowrap}
+.stat--badge span{font-size:14px;white-space:nowrap}
 .laurel{width:16px;height:40px;color:var(--ink)}
 .laurel--flip{transform:scaleX(-1)}
 .stars{letter-spacing:3px;font-size:14px}

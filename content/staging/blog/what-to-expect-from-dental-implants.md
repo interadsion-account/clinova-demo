@@ -2,7 +2,7 @@
 title: What to expect from dental implants, step by step
 date: 2026-11-20
 category: Treatments
-author: Dr. Aisyah Rahman
+author: Dr. Arjun Menon
 excerpt: Thinking about an implant to replace a missing tooth? We walk you through each stage, from the first scan to your new crown.
 image: https://images.unsplash.com/photo-1593022356769-11f762e25ed9?auto=format&fit=crop&w=1400&q=80
 image_alt: Model of a dental implant next to natural teeth
