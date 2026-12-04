@@ -174,7 +174,7 @@ Deleting anything always needs the client's confirmation, and deleted items can 
   server.registerTool('update_text', {
     title: 'Change text',
     description: 'Changes the text in one slot on staging. Plain text only. The suggested length is advice: longer text is saved with a warning that it may wrap. Use the client\'s own words.',
-    inputSchema: { slot: z.string(), text: z.string() }
+    inputSchema: { slot: z.string(), text: z.union([z.string(), z.number()]).describe('The new text. Numbers are fine, for example 200 or 4.95') }
   }, async ({ slot, text: raw }) => {
     const s = site.slots.get(slot);
     if (!s) return fail(`Unknown slot "${slot}". Use list_editable_content to see the slots of a page.`);
@@ -524,12 +524,7 @@ It still has a placeholder photo. Offer the client a stock photo (search_stock_p
     return { label: `${c.label}: ${parts.join('; ')}`, images: imgs.slice(0, 6), preview: pageUrl(k === 'services' ? '/services/' : k === 'doctors' ? '/about/' : '/') };
   }
 
-  registerAppTool(server, 'review_changes', {
-    title: 'Review changes before publishing',
-    description: 'Shows the client every change waiting on staging, with Approve and publish, Discard and Keep editing buttons (in claude.ai and Claude Desktop). Call this when the client says they are done, or asks to publish or go live. In hosts without buttons, list the changes and ask for a clear yes, then call publish_to_live with the review_id.',
-    inputSchema: {}, annotations: { readOnlyHint: true },
-    _meta: { ui: { resourceUri: UI.review } }
-  }, async () => {
+  function reviewNow() {
     const d = store.diff();
     const changes = d.map(describe);
     const sc = { review_id: store.reviewId(), count: d.length, changes, staging_url: stagingUrl, live_url: liveUrl };
@@ -538,15 +533,31 @@ It still has a placeholder photo. Offer the client a stock photo (search_stock_p
       content: [{ type: 'text', text: d.length ? `${d.length} change(s) waiting for approval (review_id ${sc.review_id}):\n${lines}\nStaging preview: ${stagingUrl}\nThe client approves with the button on the card. Without buttons, ask for a clear yes, then call publish_to_live with this review_id.` : 'Nothing is waiting. Staging and live are the same.' }],
       structuredContent: sc
     };
-  });
+  }
+
+  registerAppTool(server, 'review_changes', {
+    title: 'Review changes before publishing',
+    description: 'Shows the client every change waiting on staging, with Approve and publish, Discard and Keep editing buttons (in claude.ai and Claude Desktop). Call this when the client says they are done, or asks to publish or go live. In hosts without buttons, list the changes and ask for a clear yes, then call publish_to_live with the review_id.',
+    inputSchema: {}, annotations: { readOnlyHint: true },
+    _meta: { ui: { resourceUri: UI.review } }
+  }, async () => reviewNow());
+
+  // Older names, kept so a chat that still has the previous tool list keeps working
+  server.registerTool('review_unpublished_changes', {
+    title: 'Review changes (old name)', description: 'Same as review_changes.', inputSchema: {}, annotations: { readOnlyHint: true }
+  }, async () => reviewNow());
+  server.registerTool('check_publish_status', {
+    title: 'Publish status', description: 'Publishing is instant. Shows whether anything is waiting for approval.', inputSchema: {}, annotations: { readOnlyHint: true }
+  }, async () => { const n = store.diff().length; return text(n ? `${n} change(s) on staging are waiting for approval. Call review_changes.` : `Nothing is waiting. The live site is up to date: ${liveUrl}`); });
 
   server.registerTool('publish_to_live', {
     title: 'Publish to live',
     description: 'Publishes the reviewed staging changes to the live site instantly. Only after the client approved them (the Approve button calls this for them). Needs the review_id from review_changes, so changes made after the review are never published unseen.',
-    inputSchema: { review_id: z.string() }
+    inputSchema: { review_id: z.string().optional().describe('From review_changes') }
   }, async ({ review_id }) => {
     const current = store.reviewId();
     if (!current) return text('Nothing to publish. Staging and live are already the same.');
+    if (!review_id) { const r = reviewNow(); r.content[0].text = 'Not published yet. Show the client these changes first and get a clear yes, then call publish_to_live again with review_id ' + current + '.\n\n' + r.content[0].text; return r; }
     if (review_id !== current) return fail('The changes have changed since the client reviewed them. Call review_changes again and get a fresh approval.');
     const summary = store.diff().map(d => describe(d).label).join('; ');
     const p = store.publish(actor, clip(summary, 500));
