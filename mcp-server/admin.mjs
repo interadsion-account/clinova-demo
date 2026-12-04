@@ -18,7 +18,7 @@ ${msg ? `<p class="msg">${esc(msg)}</p>` : ''}
 <form method="post" action="${s.base}/stock"><label>Unsplash Access Key<input type="password" name="key" autocomplete="off" placeholder="${s.stockReady ? 'Leave empty to keep the current key' : 'Paste the Access Key (not the Secret Key)'}"></label>
 <label>Unsplash application name, used in photo credit links<input type="text" name="app" value="${esc(s.stockApp)}"></label>
 <button>Save</button>${s.stockReady ? '<button class="ghost" name="clear" value="1">Remove key</button>' : ''}</form>
-${s.stockReady ? '<form method="post" action="${s.base}/stock-test" style="margin-top:10px"><button class="ghost">Test the key</button></form>' : ''}
+${s.stockReady ? `<form method="post" action="${s.base}/stock-test" style="margin-top:10px"><button class="ghost">Test the key</button></form>` : ''}
 </section>
 <section><h2>Update templates and server</h2><p>Pulls the latest design templates and server code from GitHub, then restarts. Client content is not touched.</p>
 <form method="post" action="${s.base}/update"><button>Update from GitHub</button></form></section>
