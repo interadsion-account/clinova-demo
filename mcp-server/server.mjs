@@ -23,6 +23,9 @@ import { Stock } from './stock.mjs';
 import { ImageStore, uploadPage } from './images.mjs';
 import { registerTools } from './tools.mjs';
 import { adminPage } from './admin.mjs';
+import { Auth, loginPage } from './auth.mjs';
+import { mcpAuthRouter, getOAuthProtectedResourceMetadataUrl } from '@modelcontextprotocol/sdk/server/auth/router.js';
+import { requireBearerAuth } from '@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js';
 
 const run = promisify(execFile);
 const here = path.dirname(new URL(import.meta.url).pathname);
@@ -62,6 +65,7 @@ fs.mkdirSync(path.join(cfg.dataDir, 'www'), { recursive: true });
 const site = new Site(cfg.siteDir, { siteName: cfg.siteName });
 const store = new Store(path.join(cfg.dataDir, 'site.db'));
 const stock = new Stock(store);
+const auth = new Auth(store.db, cfg);
 const images = new ImageStore(path.join(cfg.dataDir, 'uploads'), path.join(cfg.dataDir, 'media'), env('UPLOAD_SECRET', '') || sha('upload:' + cfg.adminToken));
 await images.init();
 
@@ -134,15 +138,8 @@ Rules:
 - The client cannot change layout, design, sections, pages, menus, forms, SEO titles or meta descriptions. When they ask for anything like that, or anything these tools cannot do, call request_design_change to log it and tell them to contact ${cfg.support.map(c => `${c.name} (${c.url})`).join(' or ')}. Always include the links.
 - Deleting anything (a list item, a blog post, unpublished drafts, a publish) needs the client's explicit yes. The delete tools return a confirm_code on the first call: ask with ask_client buttons, and only call again with the code if they say yes. Deleted things are kept: list_deleted_items and restore_deleted_item bring them back.`;
 
-function findClient(token) {
-  const c = findToken(token, clients);
-  if (c) return c;
-  if (!token || token.length < 24) return null;
-  const a = store.accessByHash(sha(token));
-  if (!a) return null;
-  store.touchAccess(a.id);
-  return { name: a.name, role: a.role };
-}
+// The original secret link from the server setup still works. Everyone else signs in with a username and password.
+const findClient = (token) => findToken(token, clients);
 const partnerInstructions = () => `You help the SEO partner work on the website "${cfg.siteName}". Call get_site_overview first.
 Rules:
 - You work only through these tools. There is no file, server or code access.
@@ -151,8 +148,8 @@ Rules:
 - Every edit lands on staging first. Publish with review_changes and publish_to_live when the partner says so.
 - Anything that deletes (sections, pages, redirects, list items, posts, drafts, indexing off) needs an explicit yes: the tool returns a confirm_code, ask with ask_client, then call again with the code. Deleted things can be restored with restore_deleted_item.`;
 
-async function handleMcp(req, res, token) {
-  const client = findClient(token);
+async function handleMcp(req, res, token, signedIn) {
+  const client = signedIn || findClient(token);
   if (!client) return res.status(401).json({ jsonrpc: '2.0', error: { code: -32001, message: 'Invalid or missing access token' }, id: null });
   if (req.body?.method === 'tools/call' && !allow(client.name)) return res.status(429).json({ jsonrpc: '2.0', error: { code: -32002, message: 'Too many changes in the last hour. Please try again later.' }, id: req.body?.id ?? null });
   const server = new McpServer({ name: 'interadsion-site', version: '2.1.0' }, { instructions: client.role === 'partner' ? partnerInstructions() : instructions() });
@@ -164,7 +161,23 @@ async function handleMcp(req, res, token) {
 }
 const bearer = (req) => (req.headers.authorization || '').replace(/^Bearer\s+/i, '') || null;
 app.post('/mcp/:token', express.json({ limit: '1mb' }), (req, res) => handleMcp(req, res, req.params.token));
-app.post('/mcp', express.json({ limit: '1mb' }), (req, res) => handleMcp(req, res, bearer(req)));
+
+// ---------- sign in (OAuth 2.1, used by Claude when it connects to /mcp) ----------
+const mcpUrl = new URL(cfg.publicUrl + '/mcp');
+const oauth = auth.provider(({ client, params }) => loginPage({ siteName: cfg.siteName, client, params }));
+app.use(mcpAuthRouter({ provider: oauth, issuerUrl: new URL(cfg.publicUrl), resourceServerUrl: mcpUrl, scopesSupported: ['site'], resourceName: cfg.siteName }));
+app.post('/oauth/login', express.urlencoded({ extended: false, limit: '20kb' }), (req, res) => {
+  const r = auth.finishLogin(req.body, req.ip);
+  if (r.redirect) return res.redirect(302, r.redirect);
+  const params = { redirectUri: req.body.redirect_uri, state: req.body.state, codeChallenge: req.body.code_challenge, scopes: (req.body.scope || '').split(' ').filter(Boolean), resource: req.body.resource };
+  res.status(r.fatal ? 400 : 401).set('Cache-Control', 'no-store').send(loginPage({ siteName: cfg.siteName, client: r.client, params, error: r.fatal || r.error, username: req.body.username }));
+});
+const signedIn = requireBearerAuth({ verifier: oauth, resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(mcpUrl) });
+app.post('/mcp', express.json({ limit: '1mb' }), (req, res) => {
+  if (findClient(bearer(req))) return handleMcp(req, res, bearer(req));
+  signedIn(req, res, () => handleMcp(req, res, null, { name: req.auth.extra.name, role: req.auth.extra.role }));
+});
+setInterval(() => auth.cleanup(), 3600_000).unref();
 for (const p of ['/mcp', '/mcp/:token']) {
   app.get(p, (req, res) => res.status(405).set('Allow', 'POST').json({ jsonrpc: '2.0', error: { code: -32000, message: 'Method not allowed. Use POST.' }, id: null }));
   app.delete(p, (req, res) => res.status(405).set('Allow', 'POST').end());
@@ -193,7 +206,7 @@ app.post('/upload/:code', (req, res) => {
 
 // ---------- admin ----------
 const admin = (req, res, next) => (findToken(req.params.token, [[adminHash, true]]) ? next() : res.status(404).send('Not found'));
-const adminState = () => ({ access: store.accessList(), partnerPages: store.setting('partner_can_create_pages') === '1', cfg, stockReady: stock.ready(), stockKeyEnd: (stock.key() || '').slice(-4), stockApp: stock.app(), publishes: store.publishes(10), log: store.log(15), pending: store.diff().length, requests: store.requests(15), trash: store.trash(10), clients: [...clients.values()].map(c => c.name) });
+const adminState = () => ({ users: auth.users(), partnerPages: store.setting('partner_can_create_pages') === '1', cfg, stockReady: stock.ready(), stockKeyEnd: (stock.key() || '').slice(-4), stockApp: stock.app(), publishes: store.publishes(10), log: store.log(15), pending: store.diff().length, requests: store.requests(15), trash: store.trash(10), clients: [...clients.values()].map(c => c.name) });
 app.get('/admin/:token', admin, (req, res) => res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').send(adminPage({ ...adminState(), base: '/admin/' + req.params.token }, req.query.msg)));
 app.post('/admin/:token/stock', admin, express.urlencoded({ extended: false }), (req, res) => {
   const key = String(req.body.key || '').trim(), appName = String(req.body.app || '').trim();
@@ -202,15 +215,30 @@ app.post('/admin/:token/stock', admin, express.urlencoded({ extended: false }), 
   if (appName) store.setting('unsplash_app_name', appName.replace(/[^a-z0-9_-]/gi, '_'));
   res.redirect(303, `/admin/${req.params.token}?msg=` + encodeURIComponent('Stock photo settings saved.'));
 });
-app.post('/admin/:token/access', admin, express.urlencoded({ extended: false }), (req, res) => {
-  const back = (m) => res.redirect(303, `/admin/${req.params.token}?msg=` + encodeURIComponent(m));
-  if (req.body.revoke) { store.revokeAccess(+req.body.revoke); return back('Access link revoked. It stops working immediately.'); }
-  const name = String(req.body.name || '').trim().slice(0, 60), role = req.body.role === 'partner' ? 'partner' : 'client';
-  if (name.length < 2) return back('Give the access link a name, for example "Edge Point SEO team".');
-  const token = crypto.randomBytes(24).toString('hex');
-  store.addAccess(name, role, sha(token));
-  // Shown once, never stored in plain text
-  res.set('Cache-Control', 'no-store').send(adminPage({ ...adminState(), base: '/admin/' + req.params.token, newLink: { name, role, url: `${cfg.publicUrl}/mcp/${token}` } }, 'Access link created. Copy it now: it is shown only once.'));
+const newPassword = () => crypto.randomBytes(9).toString('base64url');
+app.post('/admin/:token/users', admin, express.urlencoded({ extended: false }), (req, res) => {
+  const base = '/admin/' + req.params.token;
+  const back = (m) => res.redirect(303, `${base}?msg=` + encodeURIComponent(m));
+  const show = (msg, creds) => res.set('Cache-Control', 'no-store').send(adminPage({ ...adminState(), base, creds }, msg));
+  const id = +req.body.id;
+  if (req.body.action === 'disable') { auth.disable(id, true); return back('User disabled and signed out.'); }
+  if (req.body.action === 'enable') { auth.disable(id, false); return back('User enabled.'); }
+  if (req.body.action === 'delete') { auth.removeUser(id); return back('User removed.'); }
+  if (req.body.action === 'signout') { auth.signOut(id); return back('User signed out of every Claude connection.'); }
+  if (req.body.action === 'role') { auth.setRole(id, req.body.role === 'partner' ? 'partner' : 'client'); auth.signOut(id); return back('Role changed. They need to sign in again.'); }
+  if (req.body.action === 'reset') {
+    const u = auth.user(id); if (!u) return back('No such user.');
+    const pw = newPassword(); auth.setPassword(id, pw);
+    return show('Password reset. Copy it now: it is shown only once.', { username: u.username, password: pw });
+  }
+  const username = String(req.body.username || '').trim().toLowerCase(), name = String(req.body.name || '').trim();
+  const role = req.body.role === 'partner' ? 'partner' : 'client';
+  if (!/^[a-z0-9._@+-]{3,80}$/.test(username)) return back('Username: 3 to 80 characters, letters, numbers and . _ @ + - only. An email address works well.');
+  if (name.length < 2) return back('Give the user a display name, for example "Edge Point SEO team".');
+  const pw = String(req.body.password || '') || newPassword();
+  if (pw.length < 10) return back('Passwords need at least 10 characters. Leave it empty to generate one.');
+  try { auth.addUser({ username, name, role, password: pw }); } catch { return back('That username is already taken.'); }
+  show('User created. Copy the password now: it is shown only once.', { username, password: pw });
 });
 app.post('/admin/:token/settings', admin, express.urlencoded({ extended: false }), (req, res) => {
   store.setting('partner_can_create_pages', req.body.partner_pages ? '1' : '0');

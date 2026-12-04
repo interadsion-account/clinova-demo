@@ -13,15 +13,20 @@ button{background:#2E513E;color:#fff;border:0;border-radius:99px;padding:10px 18
 <h1>${esc(s.cfg.siteName)}</h1>
 <p class="muted">Interadsion admin. Live: <a href="${esc(s.cfg.publicUrl)}/">${esc(s.cfg.publicUrl)}/</a> · Staging: <a href="${esc(s.cfg.publicUrl)}/staging/">/staging/</a> · ${s.pending} change(s) waiting for approval · Client tokens: ${esc(s.clients.join(', '))}</p>
 ${msg ? `<p class="msg">${esc(msg)}</p>` : ''}
-${s.newLink ? `<section style="border:2px solid #2E513E"><h2>New access link for ${esc(s.newLink.name)} (${s.newLink.role === 'partner' ? 'SEO partner' : 'client'})</h2>
-<p>Copy this now. It is shown only once and works like a password. Add it in Claude as a custom connector.</p>
-<input type="text" readonly value="${esc(s.newLink.url)}" onclick="this.select()"></section>` : ''}
-<section><h2>Access links</h2>
-<p class="muted">Client: content edits only. SEO partner: content plus sections from the library, links with nofollow or sponsored, headings, meta tags, schema, robots, sitemap and redirects. Nobody gets server, code or design access.</p>
-<table>${(s.access || []).map(a => `<tr><td>${esc(a.name)}</td><td>${a.role === 'partner' ? 'SEO partner' : 'Client'}</td><td>${a.last_used_at ? 'used ' + t(a.last_used_at) : 'not used yet'}</td><td>${a.revoked_at ? '<span class="no">revoked</span>' : `<form method="post" action="${s.base}/access" style="margin:0"><button class="ghost" name="revoke" value="${a.id}">Revoke</button></form>`}</td></tr>`).join('') || '<tr><td>No access links yet. The original client link from the server setup still works.</td></tr>'}</table>
-<form method="post" action="${s.base}/access" style="margin-top:14px"><label>Name<input type="text" name="name" placeholder="Edge Point SEO team"></label>
-<label style="display:block;margin-bottom:12px">Role <select name="role" style="font:inherit;padding:8px;border-radius:8px"><option value="partner">SEO partner</option><option value="client">Client</option></select></label>
-<button>Create access link</button></form>
+${s.creds ? `<section style="border:2px solid #2E513E"><h2>Login details</h2>
+<p>Copy these now. The password is shown only once. Send them to the person privately.</p>
+<p>Connector URL: <b>${esc(s.cfg.publicUrl)}/mcp</b><br>Username: <b>${esc(s.creds.username)}</b><br>Password: <input type="text" readonly value="${esc(s.creds.password)}" onclick="this.select()" style="width:auto;display:inline-block"></p></section>` : ''}
+<section><h2>Users</h2>
+<p class="muted">Everyone adds the same connector URL in Claude: <b>${esc(s.cfg.publicUrl)}/mcp</b>. Claude then opens a sign in page. Client: content edits only. SEO partner: content plus library sections, links with nofollow or sponsored, headings, meta tags, schema, robots, sitemap and redirects. Nobody gets server, code or design access.</p>
+<table>${(s.users || []).map(u => `<tr><td><b>${esc(u.name)}</b><br><span class="muted">${esc(u.username)}</span></td>
+<td><form method="post" action="${s.base}/users" style="margin:0"><input type="hidden" name="id" value="${u.id}"><input type="hidden" name="action" value="role"><select name="role" onchange="this.form.submit()" style="font:inherit;padding:4px;border-radius:6px"><option value="client" ${u.role === 'client' ? 'selected' : ''}>Client</option><option value="partner" ${u.role === 'partner' ? 'selected' : ''}>SEO partner</option></select></form></td>
+<td class="muted">${u.disabled_at ? '<span class="no">disabled</span>' : u.last_login_at ? 'signed in ' + t(u.last_login_at) : 'never signed in'}</td>
+<td style="white-space:nowrap"><form method="post" action="${s.base}/users" style="margin:0;display:inline"><input type="hidden" name="id" value="${u.id}"><button class="ghost" name="action" value="reset">Reset password</button><button class="ghost" name="action" value="signout">Sign out</button><button class="ghost" name="action" value="${u.disabled_at ? 'enable' : 'disable'}">${u.disabled_at ? 'Enable' : 'Disable'}</button><button class="ghost" name="action" value="delete" onclick="return confirm('Remove this user? Their change history stays.')">Remove</button></form></td></tr>`).join('') || '<tr><td>No users yet.</td></tr>'}</table>
+<form method="post" action="${s.base}/users" style="margin-top:16px"><label>Username (an email works well)<input type="text" name="username" placeholder="seo@edgepoint.agency" autocomplete="off"></label>
+<label>Display name<input type="text" name="name" placeholder="Edge Point SEO team"></label>
+<label>Password (leave empty to generate a strong one)<input type="password" name="password" autocomplete="new-password"></label>
+<label style="display:block;margin-bottom:12px">Role <select name="role" style="font:inherit;padding:8px;border-radius:8px"><option value="client">Client</option><option value="partner">SEO partner</option></select></label>
+<button>Create user</button></form>
 <form method="post" action="${s.base}/settings" style="margin-top:18px"><label><input type="checkbox" name="partner_pages" value="1" ${s.partnerPages ? 'checked' : ''}> SEO partner can create new pages from the page template and section library</label> <button class="ghost">Save</button></form>
 </section>
 <section><h2>Stock photos (Unsplash)</h2>

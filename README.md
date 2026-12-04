@@ -4,7 +4,7 @@ A website the client edits by talking to Claude. One small Node server on the VP
 
 - Live: https://srv2157608.hstgr.cloud/
 - Staging: https://srv2157608.hstgr.cloud/staging/
-- MCP for Claude: https://srv2157608.hstgr.cloud/mcp/CLIENT_TOKEN
+- MCP for Claude: https://srv2157608.hstgr.cloud/mcp (sign in with a username and password)
 - Interadsion admin: https://srv2157608.hstgr.cloud/admin/ADMIN_TOKEN
 
 ## How it fits together
@@ -26,7 +26,7 @@ GitHub only holds the templates and server code. Client content never goes to Gi
 
 ## Roles
 
-Access links are created on the admin page (only a hash of each token is stored). Each link has a role:
+Everyone connects Claude to the same URL, https://<domain>/mcp, and signs in with a username and password on our sign in page (OAuth 2.1 with PKCE, handled by the MCP SDK). Users are created on the admin page, where passwords can be reset, people signed out, disabled or removed. Only hashes of passwords and tokens are stored. Each user has a role:
 
 - Client: text, images, button links, list items (services, doctors, testimonials) and blog posts. Anything else becomes a logged request with the Interadsion and partner contact links.
 - SEO partner: everything a client can do, plus sections from the section library (add, edit, move, remove), links inside text with new tab, nofollow, sponsored and ugc, image links, heading levels, meta title and description, canonical, noindex, social tags, JSON-LD schema, robots.txt, sitemap exclusions, 301 redirects, search indexing and an on-page SEO check. New pages from the page template only when Interadsion switches it on for that site.
