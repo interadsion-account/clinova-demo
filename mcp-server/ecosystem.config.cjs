@@ -1,10 +1,10 @@
-// pm2 start ecosystem.config.cjs   (reads .env via node --env-file)
+// pm2 start ecosystem.config.cjs   (the server reads .env itself)
 module.exports = {
   apps: [{
-    name: 'clinova-mcp',
+    name: 'clinova-site',
     script: 'server.mjs',
-    node_args: '--env-file=.env',
+    node_args: '--disable-warning=ExperimentalWarning',
     cwd: __dirname,
-    max_memory_restart: '300M'
+    max_memory_restart: '400M'
   }]
 };

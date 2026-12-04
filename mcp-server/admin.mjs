@@ -1,0 +1,28 @@
+// Interadsion admin page. Reached only with the admin token. Never shown to clients.
+import { esc } from './engine.mjs';
+
+export function adminPage(s, msg) {
+  const t = (iso) => esc(String(iso).replace('T', ' ').slice(0, 16));
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Admin · ${esc(s.cfg.siteName)}</title>
+<style>body{font:15px/1.5 system-ui,sans-serif;background:#FFFEF3;color:#050D09;margin:0;padding:32px 16px}main{max-width:820px;margin:0 auto}
+h1{font-weight:500;margin:0 0 4px}h2{font-size:17px;margin:0 0 10px}section{background:#fff;border-radius:16px;padding:22px;margin:16px 0;box-shadow:0 6px 24px rgba(0,0,0,.05)}
+input[type=password],input[type=text]{width:100%;padding:10px 12px;border:1px solid #ccc;border-radius:10px;font:inherit;margin:4px 0 12px;box-sizing:border-box}
+button{background:#2E513E;color:#fff;border:0;border-radius:99px;padding:10px 18px;font:inherit;cursor:pointer;margin-right:6px}button.ghost{background:#E9EBDD;color:#050D09}
+.msg{background:#E9EBDD;border-radius:12px;padding:12px 16px}.muted{opacity:.65;font-size:13px}table{width:100%;border-collapse:collapse;font-size:13px}td{padding:6px 4px;border-top:1px solid #eee;vertical-align:top}
+.ok{color:#166534}.no{color:#9a3412}a{color:#2E513E}</style></head><body><main>
+<h1>${esc(s.cfg.siteName)}</h1>
+<p class="muted">Interadsion admin. Live: <a href="${esc(s.cfg.publicUrl)}/">${esc(s.cfg.publicUrl)}/</a> · Staging: <a href="${esc(s.cfg.publicUrl)}/staging/">/staging/</a> · ${s.pending} change(s) waiting for approval · Client tokens: ${esc(s.clients.join(', '))}</p>
+${msg ? `<p class="msg">${esc(msg)}</p>` : ''}
+<section><h2>Stock photos (Unsplash)</h2>
+<p>Status: ${s.stockReady ? `<b class="ok">On</b>, key ending in ${esc(s.stockKeyEnd)}` : '<b class="no">Off</b>, no key saved'}. The key is stored on this server only. Clients and Claude never see it.</p>
+<form method="post" action="${s.base}/stock"><label>Unsplash Access Key<input type="password" name="key" autocomplete="off" placeholder="${s.stockReady ? 'Leave empty to keep the current key' : 'Paste the Access Key (not the Secret Key)'}"></label>
+<label>Unsplash application name, used in photo credit links<input type="text" name="app" value="${esc(s.stockApp)}"></label>
+<button>Save</button>${s.stockReady ? '<button class="ghost" name="clear" value="1">Remove key</button>' : ''}</form>
+${s.stockReady ? '<form method="post" action="${s.base}/stock-test" style="margin-top:10px"><button class="ghost">Test the key</button></form>' : ''}
+</section>
+<section><h2>Update templates and server</h2><p>Pulls the latest design templates and server code from GitHub, then restarts. Client content is not touched.</p>
+<form method="post" action="${s.base}/update"><button>Update from GitHub</button></form></section>
+<section><h2>Recent publishes</h2><table>${s.publishes.map(p => `<tr><td>#${p.id}</td><td>${t(p.at)}</td><td>${esc(p.actor)}</td><td>${esc(p.summary)}${p.rolled_back ? ' <b class="no">(rolled back)</b>' : ''}</td></tr>`).join('') || '<tr><td>None yet</td></tr>'}</table></section>
+<section><h2>Recent changes</h2><table>${s.log.map(c => `<tr><td>#${c.id}</td><td>${t(c.at)}</td><td>${esc(c.actor)}</td><td>${esc(c.summary)}</td><td>${esc(c.status)}</td></tr>`).join('') || '<tr><td>None yet</td></tr>'}</table></section>
+</main></body></html>`;
+}

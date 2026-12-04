@@ -1,0 +1,555 @@
+{
+  "services": {
+    "label": "Services",
+    "item_label": "service",
+    "page": "services/_item.html",
+    "url": "services/{slug}/",
+    "min": 1,
+    "max": 12,
+    "fields": {
+      "title": {
+        "type": "text",
+        "suggest": 28,
+        "label": "Name on cards"
+      },
+      "price": {
+        "type": "text",
+        "suggest": 28,
+        "label": "Starting price"
+      },
+      "category": {
+        "type": "choice",
+        "options": [
+          "general",
+          "restorative",
+          "cosmetic",
+          "family"
+        ],
+        "label": "Filter category"
+      },
+      "image": {
+        "type": "image",
+        "label": "Main photo",
+        "default": {
+          "src": "/assets/img/placeholder.svg",
+          "alt": ""
+        }
+      },
+      "title_line1": {
+        "type": "text",
+        "suggest": 20,
+        "label": "Page heading, first line"
+      },
+      "title_line2": {
+        "type": "text",
+        "suggest": 20,
+        "label": "Page heading, second line (green italic)"
+      },
+      "intro": {
+        "type": "text",
+        "suggest": 260,
+        "label": "Intro paragraph"
+      },
+      "plans": {
+        "type": "list",
+        "min": 1,
+        "max": 4,
+        "label": "Packages",
+        "fields": {
+          "name": {
+            "type": "text",
+            "suggest": 34
+          },
+          "price": {
+            "type": "text",
+            "suggest": 28
+          },
+          "text": {
+            "type": "text",
+            "suggest": 140
+          },
+          "includes": {
+            "type": "lines",
+            "min": 1,
+            "max": 6,
+            "suggest": 50
+          },
+          "by": {
+            "type": "text",
+            "suggest": 30
+          },
+          "role": {
+            "type": "text",
+            "suggest": 40
+          }
+        }
+      },
+      "button": {
+        "type": "text",
+        "suggest": 28,
+        "label": "Button text",
+        "default": "Book a consultation"
+      },
+      "button_link": {
+        "type": "link",
+        "label": "Button link",
+        "default": "/contact/"
+      },
+      "about_image": {
+        "type": "image",
+        "label": "Second photo",
+        "default": {
+          "src": "/assets/img/placeholder.svg",
+          "alt": ""
+        }
+      },
+      "about_tag": {
+        "type": "text",
+        "suggest": 20,
+        "default": "Good to know"
+      },
+      "about_title": {
+        "type": "text",
+        "suggest": 50
+      },
+      "about_text": {
+        "type": "text",
+        "suggest": 500
+      },
+      "benefits": {
+        "type": "lines",
+        "min": 1,
+        "max": 8,
+        "suggest": 60,
+        "label": "Benefit ticks"
+      }
+    },
+    "items": [
+      {
+        "slug": "dental-implants",
+        "category": "restorative",
+        "title": "Dental Implants",
+        "price": "From RM 850",
+        "title_line1": "Dental",
+        "title_line2": "Implants",
+        "intro": "A dental implant replaces a missing tooth from the root up. It looks, feels and works like a natural tooth, and it protects the jawbone from shrinking over time.",
+        "plans": [
+          {
+            "name": "Single implant",
+            "price": "From RM 850",
+            "text": "One tooth replaced with a titanium post and a natural looking crown.",
+            "includes": [
+              "3D scan and treatment plan",
+              "Titanium implant and abutment",
+              "Custom ceramic crown"
+            ],
+            "by": "Dr. Daniel Lim",
+            "role": "Founder and Implant Specialist"
+          },
+          {
+            "name": "Full arch implants",
+            "price": "From RM 9,800",
+            "text": "A fixed set of teeth on four to six implants, for people missing most of their teeth.",
+            "includes": [
+              "Guided implant surgery",
+              "Same day temporary teeth",
+              "Final bridge after healing"
+            ],
+            "by": "Dr. Daniel Lim",
+            "role": "Founder and Implant Specialist"
+          }
+        ],
+        "button": "Book a consultation",
+        "button_link": "/contact/",
+        "image": {
+          "src": "https://images.unsplash.com/photo-1771442873035-474765b40ac6?auto=format&fit=crop&w=1400&q=80",
+          "alt": "Dental implant and crown held in a gloved hand"
+        },
+        "about_image": {
+          "src": "https://images.unsplash.com/photo-1593022356769-11f762e25ed9?auto=format&fit=crop&w=1000&q=80",
+          "alt": "Dental Implants at Clinova"
+        },
+        "about_tag": "Good to know",
+        "about_title": "What is a dental implant?",
+        "about_text": "An implant is a small titanium post placed in the jaw where a tooth root used to be. Once the bone heals around it, we attach a crown that is shaped and coloured to match your other teeth. Unlike a denture it never moves, and unlike a bridge it does not need the healthy teeth next to it to be filed down.",
+        "benefits": [
+          "Looks and feels like your own tooth",
+          "Eat anything you like with confidence",
+          "Protects the jawbone from shrinking",
+          "Can last for decades with good care"
+        ]
+      },
+      {
+        "slug": "childrens-dentistry",
+        "category": "family",
+        "title": "Children's Dentistry",
+        "price": "From RM 150",
+        "title_line1": "Children's",
+        "title_line2": "Dentistry",
+        "intro": "Gentle check ups, cleaning and preventive care for children from their first tooth. We take things slowly so every child leaves happy and curious, not scared.",
+        "plans": [
+          {
+            "name": "First visit",
+            "price": "From RM 150",
+            "text": "A relaxed first look for little ones up to age six, with tips for parents.",
+            "includes": [
+              "Friendly check up and count the teeth",
+              "Brushing tips for parents",
+              "Fluoride varnish if needed"
+            ],
+            "by": "Dr. Aisyah Rahman",
+            "role": "Children's Dentist"
+          },
+          {
+            "name": "School age care plan",
+            "price": "From RM 380 a year",
+            "text": "Two check ups and cleans a year, plus sealants to protect new back teeth.",
+            "includes": [
+              "Two check ups and cleans",
+              "Fissure sealants on adult molars",
+              "Reminders before every visit"
+            ],
+            "by": "Dr. Aisyah Rahman",
+            "role": "Children's Dentist"
+          }
+        ],
+        "button": "Book a consultation",
+        "button_link": "/contact/",
+        "image": {
+          "src": "https://images.unsplash.com/photo-1663755489920-5e09f66d011a?auto=format&fit=crop&w=1400&q=80",
+          "alt": "Dentist checking a patient's teeth"
+        },
+        "about_image": {
+          "src": "https://images.unsplash.com/photo-1674775372064-8c75d3f8c757?auto=format&fit=crop&w=1000&q=80",
+          "alt": "Children's Dentistry at Clinova"
+        },
+        "about_tag": "Good to know",
+        "about_title": "Why start early?",
+        "about_text": "Early visits help children get used to the clinic while nothing hurts. We catch small problems before they become painful ones, check how the bite is developing and show parents simple habits that make the biggest difference at home.",
+        "benefits": [
+          "Short, playful visits",
+          "Problems found before they hurt",
+          "Guidance on brushing and diet",
+          "A clinic your child looks forward to"
+        ]
+      },
+      {
+        "slug": "root-canal-treatment",
+        "category": "restorative",
+        "title": "Root Canal Treatment",
+        "price": "From RM 600",
+        "title_line1": "Root Canal",
+        "title_line2": "Treatment",
+        "intro": "Root canal treatment saves a badly infected tooth instead of taking it out. With modern tools and good numbing, it usually feels no different from a filling.",
+        "plans": [
+          {
+            "name": "Front tooth",
+            "price": "From RM 600",
+            "text": "Treatment for a single rooted front tooth, usually done in one visit.",
+            "includes": [
+              "Digital x rays",
+              "Cleaning and sealing of the canal",
+              "Temporary filling"
+            ],
+            "by": "Dr. Michelle Wong",
+            "role": "Root Canal Specialist"
+          },
+          {
+            "name": "Back tooth with crown",
+            "price": "From RM 1,900",
+            "text": "Treatment for a molar plus a crown to protect it from cracking.",
+            "includes": [
+              "Microscope assisted treatment",
+              "Up to four canals",
+              "Custom ceramic crown"
+            ],
+            "by": "Dr. Michelle Wong",
+            "role": "Root Canal Specialist"
+          }
+        ],
+        "button": "Book a consultation",
+        "button_link": "/contact/",
+        "image": {
+          "src": "https://images.unsplash.com/photo-1662837625421-5fd8ed6131a0?auto=format&fit=crop&w=1400&q=80",
+          "alt": "Dentist treating a patient"
+        },
+        "about_image": {
+          "src": "https://images.unsplash.com/photo-1606811856475-5e6fcdc6e509?auto=format&fit=crop&w=1000&q=80",
+          "alt": "Root Canal Treatment at Clinova"
+        },
+        "about_tag": "Good to know",
+        "about_title": "What is root canal treatment?",
+        "about_text": "Inside every tooth is soft tissue called the pulp. When decay or a crack lets bacteria reach it, the pulp gets infected and the tooth can ache badly. We remove the infected tissue, clean the canals and seal them, so the tooth can stay in your mouth for many more years.",
+        "benefits": [
+          "Stops the pain at its source",
+          "Keeps your natural tooth",
+          "Usually done in one or two visits",
+          "Cheaper than replacing the tooth"
+        ]
+      },
+      {
+        "slug": "scaling-and-polishing",
+        "category": "general",
+        "title": "Scaling and Polishing",
+        "price": "From RM 120",
+        "title_line1": "Scaling and",
+        "title_line2": "Polishing",
+        "intro": "A professional clean removes the hardened plaque that brushing cannot reach. It keeps your gums healthy and leaves your teeth smooth and bright.",
+        "plans": [
+          {
+            "name": "Check up and clean",
+            "price": "From RM 120",
+            "text": "Our most popular visit, recommended every six months.",
+            "includes": [
+              "Full check up",
+              "Scaling of plaque and tartar",
+              "Polish and fluoride"
+            ],
+            "by": "Dr. Arjun Menon",
+            "role": "Head of Oral Surgery"
+          },
+          {
+            "name": "Deep gum clean",
+            "price": "From RM 450",
+            "text": "For gums that bleed or have pockets, done in two shorter visits.",
+            "includes": [
+              "Gum pocket measurements",
+              "Deep cleaning under the gums",
+              "Review after six weeks"
+            ],
+            "by": "Dr. Arjun Menon",
+            "role": "Head of Oral Surgery"
+          }
+        ],
+        "button": "Book a consultation",
+        "button_link": "/contact/",
+        "image": {
+          "src": "https://images.unsplash.com/photo-1606811971618-4486d14f3f99?auto=format&fit=crop&w=1400&q=80",
+          "alt": "Dental check up with mirror and probe"
+        },
+        "about_image": {
+          "src": "https://images.unsplash.com/photo-1659989693409-5adc97274bed?auto=format&fit=crop&w=1000&q=80",
+          "alt": "Scaling and Polishing at Clinova"
+        },
+        "about_tag": "Good to know",
+        "about_title": "Why a professional clean?",
+        "about_text": "Plaque that stays on teeth hardens into tartar within a few days. Tartar irritates the gums, causes bad breath and leads to gum disease, the most common reason adults lose teeth. A regular clean is the simplest way to stop that from happening.",
+        "benefits": [
+          "Healthier gums that do not bleed",
+          "Fresher breath",
+          "Fewer stains",
+          "Early warning of any problems"
+        ]
+      },
+      {
+        "slug": "teeth-whitening",
+        "category": "cosmetic",
+        "title": "Teeth Whitening",
+        "price": "From RM 700",
+        "title_line1": "Teeth",
+        "title_line2": "Whitening",
+        "intro": "Safe, dentist led whitening that lifts years of coffee and tea stains. Choose a single visit in the clinic or a gentler kit to use at home.",
+        "plans": [
+          {
+            "name": "In clinic whitening",
+            "price": "From RM 700",
+            "text": "Visible results in about 90 minutes, ideal before a big event.",
+            "includes": [
+              "Check up to make sure whitening is safe",
+              "Gum protection",
+              "Professional whitening gel"
+            ],
+            "by": "Dr. Farid Hakim",
+            "role": "Cosmetic Dentist"
+          },
+          {
+            "name": "Take home kit",
+            "price": "From RM 900",
+            "text": "Custom fitted trays and gel to use at home over two weeks.",
+            "includes": [
+              "Digital scan for custom trays",
+              "Two weeks of whitening gel",
+              "Follow up shade check"
+            ],
+            "by": "Dr. Farid Hakim",
+            "role": "Cosmetic Dentist"
+          }
+        ],
+        "button": "Book a consultation",
+        "button_link": "/contact/",
+        "image": {
+          "src": "https://images.unsplash.com/photo-1677026010083-78ec7f1b84ed?auto=format&fit=crop&w=1400&q=80",
+          "alt": "Close up of a bright white smile"
+        },
+        "about_image": {
+          "src": "https://images.unsplash.com/photo-1662850886700-4ec19bd30d11?auto=format&fit=crop&w=1000&q=80",
+          "alt": "Teeth Whitening at Clinova"
+        },
+        "about_tag": "Good to know",
+        "about_title": "How does whitening work?",
+        "about_text": "The whitening gel releases oxygen that breaks up the stains inside the enamel. Because a dentist checks your teeth first and protects your gums, the treatment is safe and comfortable. Results usually last one to three years depending on your habits.",
+        "benefits": [
+          "Up to several shades brighter",
+          "Safe for enamel",
+          "Results tailored to you",
+          "Easy top ups at home"
+        ]
+      }
+    ],
+    "required": [
+      "title",
+      "price",
+      "category",
+      "title_line1",
+      "intro",
+      "plans",
+      "about_title",
+      "about_text",
+      "benefits"
+    ]
+  },
+  "doctors": {
+    "label": "Doctors",
+    "item_label": "doctor",
+    "min": 1,
+    "max": 12,
+    "note": "The home page shows the first three doctors. The About page shows all of them.",
+    "fields": {
+      "name": {
+        "type": "text",
+        "suggest": 28
+      },
+      "role": {
+        "type": "text",
+        "suggest": 36
+      },
+      "years": {
+        "type": "text",
+        "suggest": 26,
+        "label": "Experience pill"
+      },
+      "photo": {
+        "type": "image",
+        "label": "Portrait",
+        "default": {
+          "src": "/assets/img/placeholder.svg",
+          "alt": ""
+        }
+      }
+    },
+    "items": [
+      {
+        "name": "Dr. Daniel Lim",
+        "role": "Founder and Implant Specialist",
+        "years": "20+ years of experience",
+        "photo": {
+          "src": "https://images.unsplash.com/photo-1622902046580-2b47f47f5471?auto=format&fit=crop&w=800&q=80",
+          "alt": "Portrait of Dr. Daniel Lim"
+        }
+      },
+      {
+        "name": "Dr. Arjun Menon",
+        "role": "Head of Oral Surgery",
+        "years": "15+ years of experience",
+        "photo": {
+          "src": "https://images.unsplash.com/photo-1712215544003-af10130f8eb3?auto=format&fit=crop&w=800&q=80",
+          "alt": "Portrait of Dr. Arjun Menon"
+        }
+      },
+      {
+        "name": "Dr. Marcus Tan",
+        "role": "Consultant Orthodontist",
+        "years": "12+ years of experience",
+        "photo": {
+          "src": "https://images.unsplash.com/photo-1642975967602-653d378f3b5b?auto=format&fit=crop&w=800&q=80",
+          "alt": "Portrait of Dr. Marcus Tan"
+        }
+      },
+      {
+        "name": "Dr. Aisyah Rahman",
+        "role": "Children's Dentist",
+        "years": "10+ years of experience",
+        "photo": {
+          "src": "https://images.unsplash.com/photo-1757125736482-328a3cdd9743?auto=format&fit=crop&w=800&q=80",
+          "alt": "Portrait of Dr. Aisyah Rahman"
+        }
+      },
+      {
+        "name": "Dr. Michelle Wong",
+        "role": "Root Canal Specialist",
+        "years": "11+ years of experience",
+        "photo": {
+          "src": "https://images.unsplash.com/photo-1612944095914-33fd0a85fcfc?auto=format&fit=crop&w=800&q=80",
+          "alt": "Portrait of Dr. Michelle Wong"
+        }
+      },
+      {
+        "name": "Dr. Farid Hakim",
+        "role": "Cosmetic Dentist",
+        "years": "8+ years of experience",
+        "photo": {
+          "src": "https://images.unsplash.com/photo-1730597842283-943c7986ee2c?auto=format&fit=crop&w=800&q=80",
+          "alt": "Portrait of Dr. Farid Hakim"
+        }
+      }
+    ],
+    "required": [
+      "name",
+      "role",
+      "years"
+    ]
+  },
+  "testimonials": {
+    "label": "Testimonials",
+    "item_label": "testimonial",
+    "min": 1,
+    "max": 6,
+    "fields": {
+      "quote": {
+        "type": "text",
+        "suggest": 160
+      },
+      "name": {
+        "type": "text",
+        "suggest": 30
+      },
+      "photo": {
+        "type": "image",
+        "default": {
+          "src": "/assets/img/placeholder.svg",
+          "alt": ""
+        }
+      }
+    },
+    "items": [
+      {
+        "quote": "\"The team made my whole visit calm and easy. For the first time in years I actually enjoy smiling in photos.\"",
+        "name": "Jason Wong",
+        "photo": {
+          "src": "https://images.unsplash.com/photo-1613419441661-6a5af1751d30?auto=format&fit=crop&w=800&q=80",
+          "alt": "Portrait of Jason Wong"
+        }
+      },
+      {
+        "quote": "\"Everyone was so welcoming and the treatment was quick and painless. I have never felt this relaxed at a dentist.\"",
+        "name": "Nurul Huda",
+        "photo": {
+          "src": "https://images.unsplash.com/photo-1662850886700-4ec19bd30d11?auto=format&fit=crop&w=800&q=80",
+          "alt": "Portrait of Nurul Huda"
+        }
+      },
+      {
+        "quote": "\"They explained every step with patience and the result was better than I hoped. A clinic I can truly trust.\"",
+        "name": "Priya Nair",
+        "photo": {
+          "src": "https://images.unsplash.com/photo-1669689290695-7f0efe5d4c8e?auto=format&fit=crop&w=800&q=80",
+          "alt": "Portrait of Priya Nair"
+        }
+      }
+    ],
+    "required": [
+      "quote",
+      "name"
+    ]
+  }
+}

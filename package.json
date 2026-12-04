@@ -1,17 +1,8 @@
 {
   "name": "clinova-demo",
   "private": true,
-  "type": "module",
+  "description": "Interadsion chat edited website demo. Templates in site/, server in mcp-server/.",
   "scripts": {
-    "build": "node scripts/build.mjs",
-    "init-content": "node scripts/init-content.mjs",
-    "serve": "npx --yes serve dist -l 4173"
-  },
-  "dependencies": {
-    "cheerio": "^1.0.0",
-    "gray-matter": "^4.0.3",
-    "lenis": "^1.3.30",
-    "marked": "^12.0.2",
-    "sharp": "^0.35.6"
+    "start": "cd mcp-server && node server.mjs"
   }
 }

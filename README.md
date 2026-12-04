@@ -1,34 +1,43 @@
-# Clinova demo (Interadsion chat-edited website)
+# Clinova demo (Interadsion chat edited website, v2)
 
-A static website that the client edits by talking to Claude, through an Interadsion MCP server.
+A website the client edits by talking to Claude. One small Node server on the VPS serves the live site, the staging site and the MCP endpoint Claude connects to. Content sits in SQLite, so publishing is instant.
 
-- Live: https://interadsion-account.github.io/clinova-demo/
-- Staging: https://interadsion-account.github.io/clinova-demo/staging/
+- Live: https://srv2157608.hstgr.cloud/
+- Staging: https://srv2157608.hstgr.cloud/staging/
+- MCP for Claude: https://srv2157608.hstgr.cloud/mcp/CLIENT_TOKEN
+- Interadsion admin: https://srv2157608.hstgr.cloud/admin/ADMIN_TOKEN
 
 ## How it fits together
 
 ```
-site/                 design templates (HTML, CSS, JS) for 14 pages. Only Interadsion edits these.
-content/schema.json   every editable slot and its character limit (generated)
-content/staging/      what the client is editing (pages.json + blog/*.md)
-content/live/         what the public sees. Changes only on publish.
-scripts/build.mjs     builds dist/ (live) and dist/staging/ from the templates + content
-mcp-server/           the MCP server Claude connects to
-.github/workflows/    builds and deploys both sites to GitHub Pages on every push
+site/                     design templates (HTML, CSS, JS). Only Interadsion edits these.
+site/collections.json     lists clients can add to: services (each gets a page), doctors, testimonials
+content/seed/blog/        starting blog posts, loaded once into a new site
+mcp-server/engine.mjs     reads the templates and renders full pages from content
+mcp-server/store.mjs      SQLite: staging copy, live copy, change log, publishes, settings
+mcp-server/tools.mjs      everything a client can do through Claude
+mcp-server/apps.mjs       the review, photo picker and choice cards shown inside Claude
+mcp-server/server.mjs     serves live, staging, MCP, uploads, media and the admin page
 ```
 
-Each client action becomes one git commit with a readable message and a `Changed-By` line, so the git history is the change log and every change can be undone.
+Flow: every edit saves to staging at once and staging re-renders in about 0.1 seconds. The live site changes only when the client presses Approve and publish on the review card (or says yes in hosts without cards). Publishing copies staging to live and re-renders it, so it is live in about a second. Every change can be undone, and the last publish can be rolled back.
 
-## Studio workflow
+GitHub only holds the templates and server code. Client content never goes to GitHub.
 
-- Change the design: edit `site/`, mark editable text with `data-slot="page.section.name" data-max="60"` and images with `data-slot-img="page.section.name"`, then run `npm run init-content` (adds new slots without touching client edits) and push.
-- Build locally: `npm ci && npm run build && npm run serve`.
+## Template rules
 
-## MCP server
+- Text: `data-slot="page.section.name" data-max="60"`. `data-max` is the suggested length. Longer text is saved with a warning; a hidden cap (3 times the suggestion) stops pasted essays from breaking the page.
+- Image: `data-slot-img="page.section.name"`
+- Button link: buttons whose label is a slot get `data-slot-link="<label slot>_link"`
+- Lists: `data-list="services"` on a container, `data-item` on the card template, `data-f="field"` inside. Options: `data-list-limit="3"`, `data-list-skip-current`. Nested: `data-f-list`, `data-f-lines`, `data-f-img`, `data-f-link`, `data-f-attr="data-cat:category"`.
+- A collection with `page` and `url` in collections.json gets one page per item from that template.
 
-See `mcp-server/.env.example`. It needs Node 20+ and git, and no native modules.
+After changing templates, push to GitHub and press "Update from GitHub" on the admin page. New slots are added without touching client content.
 
-- cPanel: Setup Node.js App, application root `mcp-server`, startup file `app.cjs`, then Run NPM Install.
-- VPS: `npm ci && pm2 start ecosystem.config.cjs` behind HTTPS.
+## Stock photos
 
-Uploaded photos are stored as originals and turned into resized WebP files by the build.
+Search and use go through Interadsion's Unsplash key, which is saved on the admin page and never leaves the server. Photos are hotlinked from images.unsplash.com as Unsplash requires, the download endpoint is called when a photo is used, and photographers are credited on /credits/.
+
+## Server setup
+
+Node 22 or newer (uses the built in node:sqlite), git, pm2 and Caddy for HTTPS. See `deploy/setup-vps.sh`.

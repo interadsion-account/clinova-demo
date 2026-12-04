@@ -183,8 +183,7 @@ a:hover .link-arrow svg,.link-arrow:hover svg{transform:translateX(3px)}
 .testimonials__head .h2{max-width:780px}
 .stack{display:grid;gap:40px;max-width:1120px;margin:0 auto}
 .quote-card{position:sticky;top:120px;display:grid;grid-template-columns:1fr 1fr;gap:20px;background:var(--green);color:var(--white);border-radius:var(--radius);padding:20px;min-height:480px;transform-origin:center top;transition:transform .2s linear}
-.quote-card:nth-child(2){top:140px}
-.quote-card:nth-child(3){top:160px}
+.quote-card{top:calc(120px + var(--i,0) * 20px)}
 .quote-card__text{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px 50px}
 .quote-mark{font-size:44px;color:var(--yellow);line-height:1;margin-bottom:18px}
 .quote-card blockquote{margin:0 0 24px;font-size:24px;line-height:1.4;font-weight:500}
@@ -433,6 +432,7 @@ h1.reveal,h2.reveal,p.reveal{filter:blur(8px)}
 .sd-hero__text>p{font-size:16px;margin-bottom:40px;max-width:600px}
 .sd-hero__media{position:sticky;top:20px;border-radius:var(--radius);overflow:hidden;height:calc(100vh - 40px);min-height:560px}
 .sd-hero__media img{width:100%;height:100%;object-fit:cover}
+.pkgs{display:contents}
 .pkg{background:var(--sage);border-radius:var(--radius);margin-bottom:20px;overflow:hidden}
 .pkg summary{list-style:none;cursor:pointer;padding:28px 30px;display:flex;justify-content:space-between;align-items:center;gap:20px}
 .pkg summary::-webkit-details-marker{display:none}
@@ -515,3 +515,9 @@ h1.reveal,h2.reveal,p.reveal{filter:blur(8px)}
 }
 .nav-light .nav{padding-left:calc(var(--pad) + 26px);padding-right:calc(var(--pad) + 26px)}
 @media (max-width:900px){.nav-light .nav{padding-left:calc(var(--pad) + 14px);padding-right:calc(var(--pad) + 14px)}}
+
+/* photo credits */
+.footer__credits{color:inherit;opacity:.7;text-decoration:none}
+.footer__credits:hover{opacity:1;text-decoration:underline}
+.credits-list{list-style:none;padding:0;margin:40px 0 0;display:grid;gap:12px;font-size:15px}
+.credits-list a{color:inherit}

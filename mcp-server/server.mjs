@@ -1,104 +1,143 @@
-// Interadsion Site MCP server
-// Lets a client edit text, images and blog posts of their website by talking to Claude.
-// Claude connects to:  https://<your-domain>/mcp/<CLIENT_TOKEN>
+// Interadsion Site server
+// One process serves the live site, the staging site, the MCP endpoint Claude connects to,
+// the private image upload page and the Interadsion admin page. Content lives in SQLite,
+// so publishing is instant: no build pipeline, no GitHub round trip.
+//
+//   https://<domain>/                 live site
+//   https://<domain>/staging/         staging site (drafts, noindex)
+//   https://<domain>/mcp/<token>      MCP endpoint for Claude
+//   https://<domain>/admin/<token>    Interadsion admin (stock photo key, update, history)
 import express from 'express';
 import multer from 'multer';
 import crypto from 'node:crypto';
-import fs from 'node:fs/promises';
+import fs from 'node:fs';
 import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import matter from 'gray-matter';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import { SiteRepo } from './repo.mjs';
+import { Site, publishDir, esc } from './engine.mjs';
+import { Store } from './store.mjs';
+import { Stock } from './stock.mjs';
 import { ImageStore, uploadPage } from './images.mjs';
 import { registerTools } from './tools.mjs';
+import { adminPage } from './admin.mjs';
 
-// Load .env when the host does not (cPanel and Passenger do not read it)
-const here0 = path.dirname(new URL(import.meta.url).pathname);
+const run = promisify(execFile);
+const here = path.dirname(new URL(import.meta.url).pathname);
 try {
-  for (const line of (await fs.readFile(path.join(here0, '.env'), 'utf8')).split('\n')) {
+  for (const line of fs.readFileSync(path.join(here, '.env'), 'utf8').split('\n')) {
     const m = line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*)\s*$/);
     if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2');
   }
 } catch {}
-
 const env = (k, d) => { const v = process.env[k] ?? d; if (v === undefined) { console.error(`Missing env ${k}`); process.exit(1); } return v; };
-const here = path.dirname(new URL(import.meta.url).pathname);
 
 const cfg = {
   port: +env('PORT', '3300'),
   publicUrl: env('PUBLIC_URL').replace(/\/$/, ''),
-  githubRepo: env('GITHUB_REPO'),             // owner/repo
-  githubToken: env('GITHUB_TOKEN', ''),         // fine grained token with Contents read/write (and Actions read)
-  remoteUrl: process.env.REPO_URL,              // optional override, for example a local path when testing
   siteName: env('SITE_NAME'),
-  liveUrl: env('LIVE_URL'),
-  stagingUrl: env('STAGING_URL'),
-  dataDir: path.resolve(here, env('DATA_DIR', '.data'))
+  siteDir: path.resolve(here, env('SITE_DIR', '../site')),
+  seedBlogDir: path.resolve(here, env('SEED_BLOG_DIR', '../content/seed/blog')),
+  dataDir: path.resolve(here, env('DATA_DIR', '.data')),
+  noindexLive: env('NOINDEX_LIVE', 'true') === 'true',
+  adminToken: env('ADMIN_TOKEN')
 };
-cfg.remoteUrl = cfg.remoteUrl || `https://x-access-token:${cfg.githubToken}@github.com/${cfg.githubRepo}.git`;
+const clients = new Map(env('CLIENT_TOKENS').split(',').map(s => s.trim()).filter(Boolean).map(s => { const i = s.indexOf(':'); return [s.slice(0, i), { name: s.slice(i + 1) }]; }));
+for (const t of [...clients.keys(), cfg.adminToken]) if (t.length < 24) { console.error('Every token must be at least 24 characters.'); process.exit(1); }
 
-// CLIENT_TOKENS="longrandomtoken1:Clinova Dental,longrandomtoken2:Clinova Marketing"
-const clients = new Map(env('CLIENT_TOKENS').split(',').map(s => s.trim()).filter(Boolean).map(s => {
-  const i = s.indexOf(':');
-  return [s.slice(0, i), { name: s.slice(i + 1) }];
-}));
-for (const t of clients.keys()) if (t.length < 24) { console.error('Each client token must be at least 24 characters.'); process.exit(1); }
-
-const repo = new SiteRepo({ remoteUrl: cfg.remoteUrl, dir: path.join(cfg.dataDir, 'repo'), authorName: `${cfg.siteName} (via Claude)`, authorEmail: 'mcp@interadsion.com' });
-const images = new ImageStore(path.join(cfg.dataDir, 'images'), process.env.UPLOAD_SECRET || crypto.createHash('sha256').update('upload:' + [...clients.keys()].join(',')).digest('hex'));
+fs.mkdirSync(path.join(cfg.dataDir, 'www'), { recursive: true });
+const site = new Site(cfg.siteDir, { siteName: cfg.siteName });
+const store = new Store(path.join(cfg.dataDir, 'site.db'));
+const stock = new Stock(store);
+const images = new ImageStore(path.join(cfg.dataDir, 'uploads'), path.join(cfg.dataDir, 'media'), env('UPLOAD_SECRET', crypto.createHash('sha256').update('upload:' + cfg.adminToken).digest('hex')));
 await images.init();
-await repo.init();
 
-function findClient(token) {
+function seedPosts() {
+  const posts = {};
+  if (!fs.existsSync(cfg.seedBlogDir)) return posts;
+  for (const f of fs.readdirSync(cfg.seedBlogDir).filter(f => f.endsWith('.md'))) {
+    const { data, content } = matter(fs.readFileSync(path.join(cfg.seedBlogDir, f), 'utf8'));
+    posts[f.replace(/\.md$/, '')] = {
+      title: data.title, date: (data.date instanceof Date ? data.date.toISOString() : String(data.date)).slice(0, 10),
+      category: data.category || 'General', author: data.author || cfg.siteName, excerpt: data.excerpt || '',
+      meta_description: data.meta_description || '', image: { src: data.image, alt: data.image_alt || '' }, body: content.trim()
+    };
+  }
+  return posts;
+}
+if (store.isEmpty()) {
+  const doc = site.defaults(seedPosts());
+  // Content already approved on an earlier version of the site
+  const f = path.join(cfg.seedBlogDir, '..', 'slots.json');
+  if (fs.existsSync(f)) for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(f, 'utf8')))) if (site.slots.has(k)) doc.slots[k] = v;
+  store.seed(doc); console.log('Seeded content from templates');
+}
+else { const n = store.addMissing(site.defaults()); if (n) console.log(`Added ${n} new content keys from templates`); }
+
+const www = { live: path.join(cfg.dataDir, 'www', 'live'), staging: path.join(cfg.dataDir, 'www', 'staging') };
+function render(which) {
+  const t = Date.now();
+  const files = site.render(store.doc(which), which === 'live'
+    ? { base: '/', staging: false, noindex: cfg.noindexLive, siteUrl: cfg.publicUrl + '/' }
+    : { base: '/staging/', staging: true });
+  publishDir(files, www[which]);
+  console.log(`Rendered ${which}: ${files.size} files in ${Date.now() - t} ms`);
+}
+render('live'); render('staging');
+
+function findToken(token, list) {
   if (!token) return null;
   const a = Buffer.from(token);
-  for (const [t, c] of clients) { const b = Buffer.from(t); if (a.length === b.length && crypto.timingSafeEqual(a, b)) return c; }
+  for (const [t, v] of list) { const b = Buffer.from(t); if (a.length === b.length && crypto.timingSafeEqual(a, b)) return v; }
   return null;
 }
-
-// Simple write budget per client: 120 tool calls per hour
 const usage = new Map();
 function allow(name) {
-  const now = Date.now(), win = 3600_000;
-  const list = (usage.get(name) || []).filter(t => now - t < win);
-  if (list.length >= 120) return false;
+  const now = Date.now(), list = (usage.get(name) || []).filter(t => now - t < 3600_000);
+  if (list.length >= 150) return false;
   list.push(now); usage.set(name, list); return true;
 }
 
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
-app.use('/mcp', express.json({ limit: '1mb' }));
+
+// ---------- MCP ----------
+const instructions = () => `You help the owner of "${cfg.siteName}" update their website by chatting. Call get_site_overview first.
+Rules:
+- Edits save to the staging site straight away as drafts. You do not need permission for each edit, but use the client's words and do not invent facts, prices or medical claims.
+- After an edit, share the staging preview link.
+- The live site changes only when the client approves. When they are done or ask to publish, call review_changes. The card has Approve and publish, Discard and Keep editing buttons. If the host shows no buttons, list the changes, ask for a clear yes, then call publish_to_live with the review_id.
+- When you need the client to choose (which page, which wording, yes or no), call ask_client so they can click instead of typing, then wait.
+- For a new or replaced photo, offer search_stock_photos by default unless the client has their own photo (get_image_upload_link). Never use stock photos to show real staff, patients or the premises.
+- Suggested text lengths are advice. If a tool warns that text is long, tell the client it may wrap and suggest a shorter version.
+- The client cannot change layout, design, sections, menus, SEO titles or meta descriptions. For those, tell them to contact Interadsion Studio.`;
 
 async function handleMcp(req, res, token) {
-  const client = findClient(token);
+  const client = findToken(token, clients);
   if (!client) return res.status(401).json({ jsonrpc: '2.0', error: { code: -32001, message: 'Invalid or missing access token' }, id: null });
   if (req.body?.method === 'tools/call' && !allow(client.name)) return res.status(429).json({ jsonrpc: '2.0', error: { code: -32002, message: 'Too many changes in the last hour. Please try again later.' }, id: req.body?.id ?? null });
-
-  const server = new McpServer({ name: 'interadsion-site', version: '0.1.0' }, {
-    instructions: `You are editing the website "${cfg.siteName}" for its owner. Call get_site_overview first. Clients can only change text in fixed slots, images, and blog posts. Always show the exact new text and get a yes before saving. Every change lands on staging; only publish_to_live after the client explicitly asks. After any change share the staging link, and after publishing share the live link.`
-  });
-  registerTools(server, { repo, images, client, cfg });
+  const server = new McpServer({ name: 'interadsion-site', version: '2.0.0' }, { instructions: instructions() });
+  registerTools(server, { site, store, images, stock, client, cfg, render });
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   res.on('close', () => { transport.close(); server.close(); });
-  try {
-    await server.connect(transport);
-    await transport.handleRequest(req, res, req.body);
-  } catch (e) {
-    console.error('MCP error', e);
-    if (!res.headersSent) res.status(500).json({ jsonrpc: '2.0', error: { code: -32603, message: 'Internal server error' }, id: null });
-  }
+  try { await server.connect(transport); await transport.handleRequest(req, res, req.body); }
+  catch (e) { console.error('MCP error', e); if (!res.headersSent) res.status(500).json({ jsonrpc: '2.0', error: { code: -32603, message: 'Internal server error' }, id: null }); }
 }
-
 const bearer = (req) => (req.headers.authorization || '').replace(/^Bearer\s+/i, '') || null;
-app.post('/mcp/:token', (req, res) => handleMcp(req, res, req.params.token));
-app.post('/mcp', (req, res) => handleMcp(req, res, bearer(req)));
+app.post('/mcp/:token', express.json({ limit: '1mb' }), (req, res) => handleMcp(req, res, req.params.token));
+app.post('/mcp', express.json({ limit: '1mb' }), (req, res) => handleMcp(req, res, bearer(req)));
 for (const p of ['/mcp', '/mcp/:token']) {
   app.get(p, (req, res) => res.status(405).set('Allow', 'POST').json({ jsonrpc: '2.0', error: { code: -32000, message: 'Method not allowed. Use POST.' }, id: null }));
   app.delete(p, (req, res) => res.status(405).set('Allow', 'POST').end());
 }
+// The MCP Apps client script, served from here so the cards load nothing from third party CDNs
+const extApps = path.join(here, 'node_modules/@modelcontextprotocol/ext-apps/dist/src/app-with-deps.js');
+app.get('/static/ext-apps.js', (req, res) => { res.set('Access-Control-Allow-Origin', '*').set('Cache-Control', 'public, max-age=86400').type('application/javascript').sendFile(extApps); });
 
-// One time image upload page
+// ---------- uploads ----------
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024, files: 1 } });
 app.get('/upload/:code', (req, res) => {
   const link = images.checkLink(req.params.code);
@@ -111,25 +150,65 @@ app.post('/upload/:code', (req, res) => {
   upload.single('image')(req, res, async (err) => {
     if (err) return res.status(400).send(uploadPage({ clientName: link.clientName, error: err.code === 'LIMIT_FILE_SIZE' ? 'That file is larger than 12 MB.' : 'Upload failed. Please try again.' }));
     if (!req.file) return res.status(400).send(uploadPage({ clientName: link.clientName, error: 'Please choose an image file.' }));
-    try {
-      const r = await images.ingest(req.file.buffer);
-      res.send(uploadPage({ clientName: link.clientName, done: true, imageId: r.id }));
-    } catch (e) {
-      res.status(400).send(uploadPage({ clientName: link.clientName, error: e.message }));
-    }
+    try { const r = await images.ingest(req.file.buffer); res.send(uploadPage({ clientName: link.clientName, done: true, imageId: r.id })); }
+    catch (e) { res.status(400).send(uploadPage({ clientName: link.clientName, error: e.message })); }
   });
 });
 
-app.get('/health', (req, res) => res.json({ ok: true, site: cfg.siteName }));
-app.get('/', (req, res) => res.type('text').send('Interadsion Site MCP server. Connect Claude to /mcp/<your token>.'));
-
-// Clear uploaded images that were never used after 24 hours
-setInterval(async () => {
-  const dir = path.join(cfg.dataDir, 'images');
-  for (const f of await fs.readdir(dir).catch(() => [])) {
-    const st = await fs.stat(path.join(dir, f)).catch(() => null);
-    if (st && Date.now() - st.mtimeMs > 24 * 3600_000) await fs.rm(path.join(dir, f), { force: true });
+// ---------- admin ----------
+const admin = (req, res, next) => (findToken(req.params.token, [[cfg.adminToken, true]]) ? next() : res.status(404).send('Not found'));
+const adminState = () => ({ cfg, stockReady: stock.ready(), stockKeyEnd: (stock.key() || '').slice(-4), stockApp: stock.app(), publishes: store.publishes(10), log: store.log(15), pending: store.diff().length, clients: [...clients.values()].map(c => c.name) });
+app.get('/admin/:token', admin, (req, res) => res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').send(adminPage({ ...adminState(), base: '/admin/' + req.params.token }, req.query.msg)));
+app.post('/admin/:token/stock', admin, express.urlencoded({ extended: false }), (req, res) => {
+  const key = String(req.body.key || '').trim(), appName = String(req.body.app || '').trim();
+  if (req.body.clear) store.setting('unsplash_access_key', null);
+  else if (key) { if (!/^[A-Za-z0-9_-]{20,100}$/.test(key)) return res.redirect(303, `/admin/${req.params.token}?msg=` + encodeURIComponent('That does not look like an Unsplash Access Key.')); store.setting('unsplash_access_key', key); }
+  if (appName) store.setting('unsplash_app_name', appName.replace(/[^a-z0-9_-]/gi, '_'));
+  res.redirect(303, `/admin/${req.params.token}?msg=` + encodeURIComponent('Stock photo settings saved.'));
+});
+app.post('/admin/:token/stock-test', admin, async (req, res) => {
+  try { const r = await stock.search('dentist', {}); res.redirect(303, `/admin/${req.params.token}?msg=` + encodeURIComponent(`Key works: ${r.total} photos for "dentist".`)); }
+  catch (e) { res.redirect(303, `/admin/${req.params.token}?msg=` + encodeURIComponent(e.message)); }
+});
+// Pulls the latest templates and server code from GitHub, installs packages, then restarts (pm2 brings it back)
+let updating = false;
+app.post('/admin/:token/update', admin, async (req, res) => {
+  if (updating) return res.redirect(303, `/admin/${req.params.token}?msg=` + encodeURIComponent('An update is already running.'));
+  updating = true;
+  const repo = path.resolve(here, '..');
+  try {
+    const pull = await run('git', ['-C', repo, 'pull', '--ff-only'], { timeout: 120000 });
+    await run('npm', ['ci', '--omit=dev', '--no-audit', '--no-fund'], { cwd: here, timeout: 600000 });
+    res.redirect(303, `/admin/${req.params.token}?msg=` + encodeURIComponent('Updated: ' + pull.stdout.trim().split('\n').pop() + '. Restarting now, refresh in 10 seconds.'));
+    setTimeout(() => process.exit(0), 500);
+  } catch (e) {
+    updating = false;
+    res.redirect(303, `/admin/${req.params.token}?msg=` + encodeURIComponent('Update failed: ' + String(e.stderr || e.message).slice(0, 300)));
   }
+});
+
+// ---------- the websites ----------
+app.get('/health', (req, res) => res.json({ ok: true, site: cfg.siteName, version: 2 }));
+const statics = { index: 'index.html', redirect: true, fallthrough: true };
+const assets = express.static(path.join(cfg.siteDir, 'assets'), { maxAge: '1h' });
+const media = express.static(path.join(cfg.dataDir, 'media'), { maxAge: '30d', immutable: true });
+app.use('/staging', (req, res, next) => { res.set('X-Robots-Tag', 'noindex, nofollow').set('Cache-Control', 'no-cache'); next(); });
+app.use('/staging/assets', assets);
+app.use('/staging/media', media);
+app.use('/staging', express.static(www.staging, statics));
+app.use('/assets', assets);
+app.use('/media', media);
+app.use((req, res, next) => { if (cfg.noindexLive) res.set('X-Robots-Tag', 'noindex'); res.set('Cache-Control', 'no-cache'); next(); });
+app.use(express.static(www.live, statics));
+app.use((req, res) => {
+  const base = req.path.startsWith('/staging/') ? '/staging/' : '/';
+  res.status(404).type('html').send(`<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page not found</title><body style="font-family:system-ui;display:grid;place-items:center;min-height:90vh"><div style="text-align:center"><h1 style="font-weight:500">Page not found</h1><p><a href="${esc(base)}">Go to the home page</a></p></div>`);
+});
+
+// Uploaded files that were never used are cleared after 24 hours
+setInterval(() => {
+  const dir = path.join(cfg.dataDir, 'uploads');
+  for (const f of fs.readdirSync(dir)) { const st = fs.statSync(path.join(dir, f), { throwIfNoEntry: false }); if (st && Date.now() - st.mtimeMs > 24 * 3600_000) fs.rmSync(path.join(dir, f), { force: true }); }
 }, 3600_000).unref();
 
-app.listen(process.env.PORT || cfg.port, () => console.log(`MCP server for ${cfg.siteName} on :${cfg.port}  (${clients.size} client token(s))`));
+app.listen(cfg.port, '127.0.0.1', () => console.log(`${cfg.siteName}: site, staging and MCP on 127.0.0.1:${cfg.port} (${clients.size} client token(s))`));

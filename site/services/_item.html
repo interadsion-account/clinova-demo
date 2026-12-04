@@ -1,0 +1,73 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{item.title}} | Clinova Dental</title>
+  <meta name="description" content="{{item.meta}}">
+  <!--HEAD-->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&amp;family=Playfair+Display:ital,wght@1,400;1,500&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{base}}assets/css/style.css">
+  <link rel="icon" href="{{base}}assets/img/favicon.svg" type="image/svg+xml">
+</head>
+<body class="page-service">
+<!--BANNER-->
+<!--HEADER-->
+<main>
+  <section class="sd-hero">
+    <div class="sd-hero__text">
+      <nav class="crumbs-left"><a href="{{base}}">Home</a> / <a href="{{base}}services/">Services</a> / <span data-f="title">Teeth Whitening</span></nav>
+      <h1><span data-f="title_line1">Teeth</span> <em class="accent"><span data-f="title_line2">Whitening</span></em></h1>
+      <p data-f="intro">Safe, dentist led whitening that lifts years of coffee and tea stains. Choose a single visit in the clinic or a gentler kit to use at home.</p>
+      <div class="pkgs" data-f-list="plans"><details class="pkg" data-item="" data-open-first="">
+          <summary><div><h3 data-f="name">In clinic whitening</h3><p data-f="price">From RM 700</p></div><span class="pkg__plus" aria-hidden="true"></span></summary>
+          <div class="pkg__body">
+            <p data-f="text">Visible results in about 90 minutes, ideal before a big event.</p>
+            <div><h4>What's included</h4><ul data-f-lines="includes"><li><span>Check up to make sure whitening is safe</span></li></ul></div>
+            <div class="pkg__by"><span class="muted">Performed by</span><strong data-f="by">Dr. Farid Hakim</strong><span data-f="role">Cosmetic Dentist</span></div>
+          </div>
+        </details></div>
+      
+      <a class="btn btn--green" href="{{base}}contact/" data-f-link="button_link"><span class="btn__label" data-f="button">Book a consultation</span><span class="btn__icon"><svg viewBox="0 0 20 20"><path d="M4 10h11m-4-4 4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></span></a>
+    </div>
+    <div class="sd-hero__media"><img src="https://images.unsplash.com/photo-1677026010083-78ec7f1b84ed?auto=format&amp;fit=crop&amp;w=1400&amp;q=80" alt="Close up of a bright white smile" loading="eager" data-f-img="image"></div>
+  </section>
+
+  <section class="section">
+    <div class="container grid-2" style="align-items:center">
+      <div class="media-round reveal"><img src="https://images.unsplash.com/photo-1662850886700-4ec19bd30d11?auto=format&amp;fit=crop&amp;w=1000&amp;q=80" alt="Teeth Whitening at Clinova" loading="lazy" data-f-img="about_image"></div>
+      <div class="prose-block reveal">
+        <span class="tag" data-f="about_tag">Good to know</span>
+        <h2 data-f="about_title">How does whitening work?</h2>
+        <p data-f="about_text">The whitening gel releases oxygen that breaks up the stains inside the enamel. Because a dentist checks your teeth first and protects your gums, the treatment is safe and comfortable. Results usually last one to three years depending on your habits.</p>
+        <ul class="ticks" data-f-lines="benefits"><li><span>Up to several shades brighter</span></li></ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--tight">
+    <div class="container">
+      <div class="head-row">
+        <div>
+          <span class="tag">Services</span>
+          <h2 class="h2"><span>Explore more</span> <em class="accent">treatments</em></h2>
+        </div>
+        <a class="btn" href="{{base}}services/"><span class="btn__label">All services</span><span class="btn__icon"><svg viewBox="0 0 20 20"><path d="M4 10h11m-4-4 4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></span></a>
+      </div>
+      <div class="svc-grid" data-list="services" data-list-limit="3" data-list-skip-current="">
+        <a class="svc-card reveal" data-cat="restorative" href="{{item.url}}" data-item="">
+          <div class="svc-card__img"><img src="https://images.unsplash.com/photo-1771442873035-474765b40ac6?auto=format&amp;fit=crop&amp;w=800&amp;q=80" alt="Dental implant and crown held in a gloved hand" loading="lazy" data-f-img="image"><span class="svc-card__icon"><svg viewBox="0 0 24 24"><path d="M12 3c-1.8-1.5-5-1.8-6 .3S5.5 8 6.2 10.2 7.5 14 9 14h6c1.5 0 2.1-1.6 2.8-3.8S19 5.4 18 3.3 13.8 1.5 12 3Zm-2 13h4l-.6 5h-2.8z" fill="currentColor"></path></svg></span></div>
+          <h3 data-f="title">Dental Implants</h3>
+          <div class="svc-card__foot"><p data-f="price">From RM 850</p><span class="link-arrow">More details <svg viewBox="0 0 20 20"><path d="M4 10h11m-4-4 4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></span></div>
+        </a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!--FOOTER-->
+<script src="{{base}}assets/js/vendor/lenis.min.js" defer=""></script>
+<script src="{{base}}assets/js/main.js" defer=""></script>
+
+
+</body></html>

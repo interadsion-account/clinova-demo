@@ -1,5 +1,5 @@
 node_modules/
-dist/
 .env
 mcp-server/node_modules/
 mcp-server/.data/
+mcp-server/.env

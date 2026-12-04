@@ -1,20 +1,34 @@
 // Image intake: signed upload links, safe URL download and size checks.
-// No native image library here, so it runs on cPanel or any shared Node host.
-// Resizing and WebP conversion happen in the site build (GitHub Actions).
+// Accepted images are resized to at most 2000px wide, saved as WebP in the media folder
+// and served from /media/ by this server.
 import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
 import net from 'node:net';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { imageSize } from 'image-size';
+import sharp from 'sharp';
 
 const MAX_BYTES = 12 * 1024 * 1024;
 const TYPES = { jpg: 'jpg', jpeg: 'jpg', png: 'png', webp: 'webp' };
 
 export class ImageStore {
-  constructor(dir, secret) { this.dir = dir; this.secret = secret; }
+  constructor(dir, mediaDir, secret) { this.dir = dir; this.mediaDir = mediaDir; this.secret = secret; }
 
-  async init() { await fs.mkdir(this.dir, { recursive: true }); }
+  async init() { await fs.mkdir(this.dir, { recursive: true }); await fs.mkdir(this.mediaDir, { recursive: true }); }
+
+  // Turns an accepted upload into a web ready WebP and returns its public path
+  async toMedia(id) {
+    const img = await this.get(id);
+    if (!img) throw new Error(`Image ${id} was not found. Uploaded images are kept for 24 hours. Ask for a new upload link.`);
+    const name = id.replace('img_', '') + '.webp';
+    const out = path.join(this.mediaDir, name);
+    try { await fs.access(out); } catch {
+      const buf = await sharp(img.data).rotate().resize({ width: 2000, withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
+      await fs.writeFile(out, buf);
+    }
+    return '/media/' + name;
+  }
 
   // Upload links are signed, so they keep working across restarts and multiple processes. Valid 30 minutes.
   createUploadLink(clientName) {
