@@ -1,53 +1,57 @@
-// Image intake: one-time upload links, safe URL download, resize and convert to WebP.
+// Image intake: signed upload links, safe URL download and size checks.
+// No native image library here, so it runs on cPanel or any shared Node host.
+// Resizing and WebP conversion happen in the site build (GitHub Actions).
 import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
 import net from 'node:net';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import sharp from 'sharp';
+import { imageSize } from 'image-size';
 
 const MAX_BYTES = 12 * 1024 * 1024;
-const MAX_WIDTH = 2000;
+const TYPES = { jpg: 'jpg', jpeg: 'jpg', png: 'png', webp: 'webp' };
 
 export class ImageStore {
-  constructor(dir) { this.dir = dir; this.links = new Map(); }
+  constructor(dir, secret) { this.dir = dir; this.secret = secret; }
 
   async init() { await fs.mkdir(this.dir, { recursive: true }); }
 
-  // One-time upload link valid for 30 minutes
+  // Upload links are signed, so they keep working across restarts and multiple processes. Valid 30 minutes.
   createUploadLink(clientName) {
-    const code = crypto.randomBytes(18).toString('base64url');
-    this.links.set(code, { clientName, expires: Date.now() + 30 * 60 * 1000, used: false });
-    return code;
+    const body = Buffer.from(JSON.stringify({ c: clientName, e: Date.now() + 30 * 60 * 1000, n: crypto.randomBytes(4).toString('hex') })).toString('base64url');
+    return body + '.' + this.sign(body);
   }
+  sign(body) { return crypto.createHmac('sha256', this.secret).update(body).digest('base64url').slice(0, 32); }
   checkLink(code) {
-    const l = this.links.get(code);
-    if (!l || l.used || l.expires < Date.now()) return null;
-    return l;
+    const [body, sig] = String(code).split('.');
+    if (!body || !sig || sig.length !== 32) return null;
+    const good = this.sign(body);
+    if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(good))) return null;
+    try { const d = JSON.parse(Buffer.from(body, 'base64url').toString()); return d.e > Date.now() ? { clientName: d.c } : null; } catch { return null; }
   }
-  useLink(code) { const l = this.links.get(code); if (l) l.used = true; }
 
-  // Processes an image buffer and keeps it until a tool uses it. Returns a short image id.
+  // Checks the file and keeps it until a tool uses it. Returns a short image id.
   async ingest(buffer) {
     if (buffer.length > MAX_BYTES) throw new Error('Image is larger than 12 MB.');
-    let img = sharp(buffer, { failOn: 'error' }).rotate();
-    const meta = await img.metadata();
-    if (!meta.width || !meta.height) throw new Error('That file is not a readable image.');
-    if (meta.width < 600) throw new Error(`Image is only ${meta.width}px wide. Please use one at least 600px wide so it stays sharp.`);
-    img = img.resize({ width: Math.min(meta.width, MAX_WIDTH), withoutEnlargement: true }).webp({ quality: 80 });
-    const out = await img.toBuffer({ resolveWithObject: true });
-    const id = 'img_' + crypto.createHash('sha256').update(out.data).digest('hex').slice(0, 10);
-    await fs.writeFile(path.join(this.dir, id + '.webp'), out.data);
-    await fs.writeFile(path.join(this.dir, id + '.json'), JSON.stringify({ width: out.info.width, height: out.info.height, created: Date.now() }));
-    return { id, width: out.info.width, height: out.info.height, bytes: out.data.length };
+    let info;
+    try { info = imageSize(buffer); } catch { throw new Error('That file is not a readable image. Please use JPG, PNG or WebP.'); }
+    const ext = TYPES[info.type];
+    if (!ext) throw new Error(`${String(info.type).toUpperCase()} files are not supported. Please use JPG, PNG or WebP.`);
+    const width = info.orientation >= 5 ? info.height : info.width;
+    const height = info.orientation >= 5 ? info.width : info.height;
+    if (width < 600) throw new Error(`Image is only ${width}px wide. Please use one at least 600px wide so it stays sharp.`);
+    const id = 'img_' + crypto.createHash('sha256').update(buffer).digest('hex').slice(0, 10);
+    await fs.writeFile(path.join(this.dir, id + '.' + ext), buffer);
+    await fs.writeFile(path.join(this.dir, id + '.json'), JSON.stringify({ ext, width, height, created: Date.now() }));
+    return { id, width, height, bytes: buffer.length };
   }
 
   async get(id) {
     if (!/^img_[a-f0-9]{10}$/.test(id)) return null;
     try {
-      const data = await fs.readFile(path.join(this.dir, id + '.webp'));
       const info = JSON.parse(await fs.readFile(path.join(this.dir, id + '.json'), 'utf8'));
-      return { data, ...info };
+      const data = await fs.readFile(path.join(this.dir, id + '.' + info.ext));
+      return { id, data, ...info };
     } catch { return null; }
   }
 
@@ -63,8 +67,7 @@ export class ImageStore {
     if (!type.startsWith('image/')) throw new Error('That link is not a direct link to an image. If it is a Google Drive or Dropbox page, use the upload link instead.');
     const len = +(res.headers.get('content-length') || 0);
     if (len > MAX_BYTES) throw new Error('Image is larger than 12 MB.');
-    const buf = Buffer.from(await res.arrayBuffer());
-    return this.ingest(buf);
+    return this.ingest(Buffer.from(await res.arrayBuffer()));
   }
 }
 
@@ -80,7 +83,7 @@ function isPrivate(ip) {
 export function uploadPage({ clientName, done, error, imageId }) {
   const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const body = done
-    ? `<h1>Image uploaded</h1><p>Go back to Claude and tell it:</p><div class="code">Use image <b>${esc(imageId)}</b></div><p class="small">You can close this tab. This link works only once.</p>`
+    ? `<h1>Image uploaded</h1><p>Go back to Claude and tell it:</p><div class="code">Use image <b>${esc(imageId)}</b></div><p class="small">You can close this tab.</p>`
     : `<h1>Upload an image</h1><p>For ${esc(clientName)}. JPG, PNG or WebP, at least 600px wide, up to 12 MB.</p>
        ${error ? `<p class="err">${esc(error)}</p>` : ''}
        <form method="post" enctype="multipart/form-data"><input type="file" name="image" accept="image/*" required><button>Upload</button></form>`;

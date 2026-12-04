@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="{{base}}assets/css/style.css">
   <link rel="icon" href="{{base}}assets/img/favicon.svg" type="image/svg+xml">
 </head>
-<body>
+<body class="page-blog">
 <!--BANNER-->
 <!--HEADER-->
 
@@ -24,12 +24,13 @@
   <section class="container blog-page__list">
     <span class="tag" data-slot="blog.list.tag" data-max="20">Latest</span>
     <h2 class="h2"><span data-slot="blog.list.title" data-max="20">Our</span> <em class="accent" data-slot="blog.list.title_accent" data-max="24">latest articles</em></h2>
-    <div class="filters" data-blog-filters></div>
-    <div class="blog-grid" data-blog-all></div>
+    <div class="filters" data-blog-filters data-filters="#blog-list"></div>
+    <div class="blog-grid" id="blog-list" data-blog-all></div>
   </section>
 </main>
 
 <!--FOOTER-->
+<script src="{{base}}assets/js/vendor/lenis.min.js" defer></script>
 <script src="{{base}}assets/js/main.js" defer></script>
 </body>
 </html>

@@ -7,6 +7,8 @@ import path from 'node:path';
 import * as cheerio from 'cheerio';
 import matter from 'gray-matter';
 import { marked } from 'marked';
+import { listPages } from './build-pages.mjs';
+import sharp from 'sharp';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const cfg = JSON.parse(fs.readFileSync(path.join(root, 'site.config.json'), 'utf8'));
@@ -99,7 +101,7 @@ function fillSlots($, values, base) {
 function copyDir(src, dest) {
   fs.mkdirSync(dest, { recursive: true });
   for (const e of fs.readdirSync(src, { withFileTypes: true })) {
-    if (e.name.startsWith('.')) continue;
+    if (e.name.startsWith('.') || path.join(src, e.name) === path.join(root, 'site/assets/uploads')) continue;
     const s = path.join(src, e.name), d = path.join(dest, e.name);
     e.isDirectory() ? copyDir(s, d) : fs.copyFileSync(s, d);
   }
@@ -114,25 +116,24 @@ function buildEnv(env) {
   copyDir(path.join(root, 'site/assets'), path.join(out, 'assets'));
   const write = (rel, html) => { const f = path.join(out, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, html); };
 
-  // Home
-  let $ = cheerio.load(assemble('index.html', env));
-  fillSlots($, values, env.base);
-  $('[data-blog-latest]').each((_, el) => { const n = +$(el).attr('data-blog-latest') || 3; $(el).html(posts.slice(0, n).map(p => card(p, env.base)).join('\n')).removeAttr('data-blog-latest'); });
-  write('index.html', $.html());
-
-  // Blog listing
-  $ = cheerio.load(assemble('blog/index.html', env));
-  fillSlots($, values, env.base);
-  const f = posts[0];
-  $('[data-blog-featured]').replaceWith(f ? `<a class="featured" href="${env.base}blog/${f.slug}/">
+  // Every page template (files and folders starting with _ are partials)
+  for (const rel of listPages()) {
+    const $ = cheerio.load(assemble(rel, env));
+    fillSlots($, values, env.base);
+    $('[data-blog-latest]').each((_, el) => { const n = +$(el).attr('data-blog-latest') || 3; $(el).html(posts.slice(0, n).map(p => card(p, env.base)).join('\n')).removeAttr('data-blog-latest'); });
+    const f = posts[0];
+    $('[data-blog-featured]').replaceWith(f ? `<a class="featured" href="${env.base}blog/${f.slug}/">
     <div class="featured__img"><img src="${esc(f.image)}" alt="${esc(f.image_alt)}"></div>
     <div class="featured__text"><span class="date">${short(f.date)}</span><h2>${esc(f.title)}</h2><p>${esc(f.excerpt)}</p><span class="more">Read article →</span></div>
   </a>` : '');
-  const cats = {}; posts.forEach(p => { cats[p.category] = (cats[p.category] || 0) + 1; });
-  $('[data-blog-filters]').html(`<button class="is-active" data-cat="all">All<sup>[${posts.length}]</sup></button>` +
-    Object.entries(cats).map(([c, n]) => `<button data-cat="${esc(c)}">${esc(c)}<sup>[${n}]</sup></button>`).join(''));
-  $('[data-blog-all]').html(posts.map(p => card(p, env.base)).join('\n'));
-  write('blog/index.html', $.html());
+    if ($('[data-blog-filters]').length) {
+      const cats = {}; posts.forEach(p => { cats[p.category] = (cats[p.category] || 0) + 1; });
+      $('[data-blog-filters]').html(`<button class="is-active" data-cat="all">All<sup>[${posts.length}]</sup></button>` +
+        Object.entries(cats).map(([c, n]) => `<button data-cat="${esc(c)}">${esc(c)}<sup>[${n}]</sup></button>`).join('')).removeAttr('data-blog-filters');
+    }
+    $('[data-blog-all]').html(posts.map(p => card(p, env.base)).join('\n')).removeAttr('data-blog-all');
+    write(rel, $.html());
+  }
 
   // Posts
   const tpl = assemble('blog/_post.html', env);
@@ -157,15 +158,32 @@ function buildEnv(env) {
   if (!env.staging) {
     const noindex = cfg.noindexLive;
     write('robots.txt', noindex ? 'User-agent: *\nDisallow: /\n' : `User-agent: *\nDisallow: /staging/\nSitemap: ${cfg.siteUrl}sitemap.xml\n`);
-    const urls = ['', 'blog/', ...posts.map(p => `blog/${p.slug}/`)];
+    const urls = [...listPages().map(r => r.replace(/index\.html$/, '')), ...posts.map(p => `blog/${p.slug}/`)];
     write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `  <url><loc>${cfg.siteUrl}${u}</loc></url>`).join('\n')}\n</urlset>\n`);
   }
   return posts.length;
+}
+
+// Client uploads arrive as the original JPG/PNG/WebP. Resize to max 2000px wide and save as WebP.
+async function processUploads(dests) {
+  const dir = path.join(root, 'site/assets/uploads');
+  if (!fs.existsSync(dir)) return 0;
+  let n = 0;
+  for (const f of fs.readdirSync(dir)) {
+    if (!/\.(jpe?g|png|webp)$/i.test(f)) continue;
+    const out = f.replace(/\.(jpe?g|png|webp)$/i, '.webp');
+    const buf = await sharp(path.join(dir, f)).rotate().resize({ width: 2000, withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
+    for (const d of dests) { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, out), buf); }
+    n++;
+  }
+  return n;
 }
 
 const dist = path.join(root, 'dist');
 fs.rmSync(dist, { recursive: true, force: true });
 const live = buildEnv({ name: 'live', base: cfg.basePath, out: dist, staging: false });
 const stg = buildEnv({ name: 'staging', base: cfg.basePath + 'staging/', out: path.join(dist, 'staging'), staging: true });
+const ups = await processUploads([path.join(dist, 'assets/uploads'), path.join(dist, 'staging/assets/uploads')]);
 fs.writeFileSync(path.join(dist, '.nojekyll'), '');
+if (ups) console.log(`Processed ${ups} uploaded image(s)`);
 console.log(`Built live (${live} posts) and staging (${stg} posts) into dist/`);

@@ -16,9 +16,10 @@
         <div>
           <h4>Pages</h4>
           <a href="{{base}}">Home</a>
-          <a href="{{base}}#services">Services</a>
-          <a href="{{base}}#about">About</a>
+          <a href="{{base}}about/">About us</a>
+          <a href="{{base}}services/">Services</a>
           <a href="{{base}}blog/">Blog</a>
+          <a href="{{base}}contact/">Contact</a>
         </div>
         <div>
           <h4>Visit us</h4>
@@ -30,7 +31,7 @@
         </div>
       </div>
     </div>
-    <form class="appt" onsubmit="event.preventDefault(); this.classList.add('is-sent');">
+    <form class="appt" data-demo>
       <span class="tag tag--dark" data-slot="global.footer.form_tag" data-max="20">Appointment</span>
       <h3 data-slot="global.footer.form_title" data-max="34">Book your appointment</h3>
       <input type="text" placeholder="Your name" required aria-label="Your name">

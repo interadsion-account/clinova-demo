@@ -56,12 +56,12 @@ export function registerTools(server, ctx) {
   async function resolveImage({ image_id, image_url }) {
     if (image_id) {
       const img = await images.get(image_id);
-      if (!img) throw new Error(`Image ${image_id} was not found. Upload links work once and images are kept for 24 hours. Ask for a new upload link.`);
+      if (!img) throw new Error(`Image ${image_id} was not found. Uploaded images are kept for 24 hours. Ask for a new upload link.`);
       return img;
     }
     if (image_url) {
       const r = await images.fromUrl(image_url);
-      return images.get(r.id).then(img => ({ ...img, id: r.id }));
+      return images.get(r.id);
     }
     throw new Error('Please give either image_id (from the upload link) or image_url (a direct https link to an image).');
   }
@@ -76,9 +76,13 @@ export function registerTools(server, ctx) {
     inputSchema: {},
     annotations: { readOnlyHint: true }
   }, async () => repo.exclusive(async () => {
-    const slots = await schema();
-    const sections = {};
-    for (const s of slots) { const k = `${s.page}.${s.section}`; sections[k] = (sections[k] || 0) + 1; }
+    const full = await repo.readJson(SCHEMA);
+    const slots = full.slots;
+    const pages = {};
+    for (const s of slots) {
+      const p = pages[s.page] || (pages[s.page] = { staging_url: s.page === 'global' ? 'header and footer on every page' : cfg.stagingUrl + (full.pages?.[s.page] || ''), sections: {} });
+      p.sections[s.section] = (p.sections[s.section] || 0) + 1;
+    }
     const posts = await readPosts(STG);
     return ok(`Website: ${cfg.siteName}
 Editor: ${client.name}
@@ -94,16 +98,16 @@ What cannot be changed: page layout, sections, headings structure, menus, SEO me
 Rules for Claude: always show the client the exact new text before saving, keep within the character limit, and after publishing share the live link.`, {
       staging_url: cfg.stagingUrl,
       live_url: cfg.liveUrl,
-      editable_sections: sections,
+      pages,
       blog_posts_on_staging: posts.length
     });
   }));
 
   server.registerTool('list_editable_content', {
     title: 'List editable text and images',
-    description: 'Lists the editable slots with their current text or image, and the maximum length for each text slot. Filter by page (home, blog, global) and optionally section (for example hero, services, team, footer).',
+    description: 'Lists the editable slots with their current text or image, and the maximum length for each text slot. Filter by page (see get_site_overview for the page keys) and optionally section (for example hero, team, footer).',
     inputSchema: {
-      page: z.enum(['home', 'blog', 'global']).optional().describe('Which page. global is the header and footer shared by every page.'),
+      page: z.string().max(40).optional().describe('Page key from get_site_overview, for example home, about, services, service-implants, contact, blog. global is the header and footer shared by every page.'),
       section: z.string().max(40).optional().describe('Section name, for example hero, services, about, offer, team, testimonials, benefits, footer')
     },
     annotations: { readOnlyHint: true }
@@ -167,12 +171,12 @@ Rules for Claude: always show the client the exact new text before saving, keep 
 
   server.registerTool('get_image_upload_link', {
     title: 'Get an image upload link',
-    description: 'Creates a one-time upload page (valid 30 minutes). Give the link to the client; after uploading they receive an image id like img_1a2b3c4d5e to use with replace_image or create_blog_post. Use this when the client has a photo on their device, because images attached in the chat cannot be passed to this tool.',
+    description: 'Creates an upload page link (valid 30 minutes). Give the link to the client; after uploading they receive an image id like img_1a2b3c4d5e to use with replace_image or create_blog_post. Use this when the client has a photo on their device, because images attached in the chat cannot be passed to this tool.',
     inputSchema: {},
     annotations: { readOnlyHint: true }
   }, async () => {
     const code = images.createUploadLink(client.name);
-    return ok(`Upload link (works once, expires in 30 minutes):\n${cfg.publicUrl}/upload/${code}\n\nAsk the client to open it, upload the photo, then paste the image id back here.`);
+    return ok(`Upload link (valid for 30 minutes):\n${cfg.publicUrl}/upload/${code}\n\nAsk the client to open it, upload the photo, then paste the image id back here.`);
   });
 
   server.registerTool('replace_image', {
@@ -195,12 +199,12 @@ Rules for Claude: always show the client the exact new text before saving, keep 
     try { img = await resolveImage({ image_id, image_url }); } catch (e) { return fail(e.message); }
     try {
       const res = await repo.exclusive(async (r) => {
-        const id = img.id || image_id;
-        const file = `site/assets/uploads/${slot_id.replace(/[^a-z0-9]+/gi, '-')}-${id.slice(4)}.webp`;
+        const base = `assets/uploads/${slot_id.replace(/[^a-z0-9]+/gi, '-')}-${img.id.slice(4)}`;
+        const file = `site/${base}.${img.ext}`;
         await r.writeBuffer(file, img.data);
         const values = await r.readJson(`${STG}/pages.json`);
         const before = values[slot_id]?.src;
-        values[slot_id] = { src: file.replace(/^site\//, ''), alt };
+        values[slot_id] = { src: `${base}.webp`, alt };
         await r.writeJson(`${STG}/pages.json`, values);
         return r.commitAndPush(`Image: ${slot_id}`, { by: client.name, details: [`${slot_id}: ${before} -> ${file}`, `alt: ${alt}`, `size: ${img.width}x${img.height}`] });
       });
@@ -296,13 +300,13 @@ Rules for Claude: always show the client the exact new text before saving, keep 
       const res = await repo.exclusive(async (r) => {
         let slug = slugify(out.title) || 'post';
         const taken = new Set((await r.listDir(`${STG}/blog`)).concat(await r.listDir(`${LIVE}/blog`)).map(f => f.replace(/\.md$/, '')));
-        let n = 2; const base = slug; while (taken.has(slug)) slug = `${base}-${n++}`;
-        const imgFile = `site/assets/uploads/blog-${slug}-${(img.id || p.image_id).slice(4)}.webp`;
-        await r.writeBuffer(imgFile, img.data);
+        let n = 2; const root = slug; while (taken.has(slug)) slug = `${root}-${n++}`;
+        const base = `assets/uploads/blog-${slug}-${img.id.slice(4)}`;
+        await r.writeBuffer(`site/${base}.${img.ext}`, img.data);
         const fm = {
           title: out.title, date: todayKL(), category: out.category, author: out.author || cfg.siteName,
           excerpt: out.excerpt, meta_description: metaFrom(out.excerpt),
-          image: imgFile.replace(/^site\//, ''), image_alt: alt
+          image: `${base}.webp`, image_alt: alt
         };
         await r.writeText(`${STG}/blog/${slug}.md`, matter.stringify('\n' + out.body + '\n', fm));
         const sha = await r.commitAndPush(`Blog: new post "${out.title}"`, { by: client.name, details: [`slug: ${slug}`, `category: ${out.category}`] });
@@ -337,9 +341,9 @@ Rules for Claude: always show the client the exact new text before saving, keep 
         if (out.body !== undefined && out.body !== body) { body = out.body; changed.push('body'); }
         if (p.image_alt && !img && cleanText(p.image_alt) !== data.image_alt) { data.image_alt = cleanText(p.image_alt); changed.push('image_alt'); }
         if (img) {
-          const imgFile = `site/assets/uploads/blog-${p.slug}-${(img.id || p.image_id).slice(4)}.webp`;
-          await r.writeBuffer(imgFile, img.data);
-          data.image = imgFile.replace(/^site\//, ''); data.image_alt = cleanText(p.image_alt); changed.push('image');
+          const base = `assets/uploads/blog-${p.slug}-${img.id.slice(4)}`;
+          await r.writeBuffer(`site/${base}.${img.ext}`, img.data);
+          data.image = `${base}.webp`; data.image_alt = cleanText(p.image_alt); changed.push('image');
         }
         if (data.date instanceof Date) data.date = fmtDate(data.date);
         if (!changed.length) return null;

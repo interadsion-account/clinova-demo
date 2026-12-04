@@ -8,7 +8,7 @@ A static website that the client edits by talking to Claude, through an Interads
 ## How it fits together
 
 ```
-site/                 design templates (HTML, CSS, JS). Only Interadsion edits these.
+site/                 design templates (HTML, CSS, JS) for 14 pages. Only Interadsion edits these.
 content/schema.json   every editable slot and its character limit (generated)
 content/staging/      what the client is editing (pages.json + blog/*.md)
 content/live/         what the public sees. Changes only on publish.
@@ -26,4 +26,9 @@ Each client action becomes one git commit with a readable message and a `Changed
 
 ## MCP server
 
-See `mcp-server/.env.example`. Run with `npm ci && pm2 start ecosystem.config.cjs` behind HTTPS.
+See `mcp-server/.env.example`. It needs Node 20+ and git, and no native modules.
+
+- cPanel: Setup Node.js App, application root `mcp-server`, startup file `app.cjs`, then Run NPM Install.
+- VPS: `npm ci && pm2 start ecosystem.config.cjs` behind HTTPS.
+
+Uploaded photos are stored as originals and turned into resized WebP files by the build.

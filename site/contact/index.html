@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Book an appointment | Clinova Dental Clinic</title>
+  <meta name="description" content="Book a dental appointment at Clinova in Petaling Jaya online, by phone or by email. Open Monday to Saturday.">
+  <!--HEAD-->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Playfair+Display:ital,wght@1,400;1,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{base}}assets/css/style.css">
+  <link rel="icon" href="{{base}}assets/img/favicon.svg" type="image/svg+xml">
+</head>
+<body class="page-contact">
+<!--BANNER-->
+<!--HEADER-->
+<main>
+  <section class="contact-hero">
+    <div class="contact-hero__text">
+      <h1><span data-slot="contact.hero.title" data-max="20">Book an</span> <em class="accent"><span data-slot="contact.hero.title_accent" data-max="20">appointment</span></em></h1>
+      <form class="contact-form" data-demo>
+        <label>Full name<input type="text" name="name" placeholder="Your full name" required autocomplete="name"></label>
+        <label>Email<input type="email" name="email" placeholder="you@example.com" required autocomplete="email"></label>
+        <label>Phone<input type="tel" name="phone" placeholder="+60 12 345 6789" autocomplete="tel"></label>
+        <label>Preferred date<input type="date" name="date" required></label>
+        <label class="full">Treatment<select name="service"><option>General check up</option><option>Dental Implants</option><option>Children&#x27;s Dentistry</option><option>Root Canal Treatment</option><option>Scaling and Polishing</option><option>Teeth Whitening</option><option>Not sure yet</option></select></label>
+        <label class="full">Message<textarea name="message" placeholder="Anything we should know before your visit?"></textarea></label>
+        <button class="btn btn--green" type="submit"><span class="btn__label">Send request</span><span class="btn__icon"><svg viewBox="0 0 20 20"><path d="M4 10h11m-4-4 4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
+        <p class="contact-form__done">Thank you. This is a demo form, so nothing was sent.</p>
+      </form>
+    </div>
+    <div class="contact-hero__media"><img data-slot-img="contact.hero.image" src="https://images.unsplash.com/photo-1662837625421-5fd8ed6131a0?auto=format&fit=crop&w=1400&q=80" alt="Dentist treating a relaxed patient" loading="eager"></div>
+  </section>
+
+  <section class="section">
+    <div class="container grid-3">
+      <div class="info-card reveal"><span class="icon-tile"><svg viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h15A1.5 1.5 0 0 1 21 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5zm1.8.3 7.2 5.4 7.2-5.4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span><h3 data-slot="contact.cards.c1_title" data-max="24">Email us</h3><p data-slot="contact.cards.c1_text" data-max="60">We reply within one working day</p><a data-slot="contact.cards.c1_value" data-max="40">hello@clinova-dental.my</a></div>
+      <div class="info-card reveal"><span class="icon-tile"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-11.5A7 7 0 0 0 5 9.5C5 14.9 12 21 12 21Zm0-8.8a2.7 2.7 0 1 0 0-5.4 2.7 2.7 0 0 0 0 5.4Z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span><h3 data-slot="contact.cards.c2_title" data-max="24">Visit the clinic</h3><p data-slot="contact.cards.c2_text" data-max="60">Free parking right outside</p><a data-slot="contact.cards.c2_value" data-max="90">12 Jalan Bukit Indah, Petaling Jaya</a></div>
+      <div class="info-card reveal"><span class="icon-tile"><svg viewBox="0 0 24 24"><path d="M6.6 3.5h2.6l1.4 4-2 1.3a11 11 0 0 0 6.6 6.6l1.3-2 4 1.4v2.6A1.6 1.6 0 0 1 18.9 19 15.4 15.4 0 0 1 5 5.1a1.6 1.6 0 0 1 1.6-1.6Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span><h3 data-slot="contact.cards.c3_title" data-max="24">Call us</h3><p data-slot="contact.cards.c3_text" data-max="60">Mon to Sat, 9am to 6pm</p><a data-slot="contact.cards.c3_value" data-max="24">+603 1234 5678</a></div>
+    </div>
+  </section>
+
+  <section class="section section--tight" style="padding-top:0">
+    <div class="container"><div class="map reveal" style="height:480px"><iframe title="Map to Clinova" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=Kota%20Damansara%2C%20Petaling%20Jaya&amp;z=14&amp;output=embed"></iframe></div></div>
+  </section>
+</main>
+
+<!--FOOTER-->
+<script src="{{base}}assets/js/vendor/lenis.min.js" defer></script>
+<script src="{{base}}assets/js/main.js" defer></script>
+</body>
+</html>
