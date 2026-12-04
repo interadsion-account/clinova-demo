@@ -143,7 +143,8 @@ export function registerTools(server, ctx) {
 Staging (drafts, safe to change): ${stagingUrl}
 Live (public): ${liveUrl}
 Changes waiting for approval: ${store.diff().length}
-Stock photos: ${stock.ready() ? 'available (search_stock_photos)' : 'not switched on yet'}
+Stock photos: ${stock.ready() ? 'available (search_stock_photos and use_stock_photo)' : 'not switched on yet'}
+Editor version: 2. Tools in this version include review_changes, search_stock_photos, add_collection_item, update_link, ask_client and list_deleted_items. If any of these are missing from your tool list, the connection is using an old saved tool list: tell the client to disconnect and reconnect this connector in their Claude settings, then start a new chat. Do not report it as a server bug.
 
 How it works: every edit is saved on staging at once as a draft. The live site only changes when the client approves on the review card (review_changes, then publish_to_live).
 
