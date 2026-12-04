@@ -1,0 +1,21 @@
+{
+  "name": "interadsion-site-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "express": "^5.3.0",
+    "multer": "^2.5.0",
+    "sharp": "^0.35.6",
+    "gray-matter": "^4.0.3",
+    "zod": "^4.6.7"
+  }
+}
